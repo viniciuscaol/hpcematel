@@ -18,7 +18,7 @@ from app.auth.security import decode_access_token
 from app.config import settings
 from app.database.helpdesk_db import HelpdeskSessionLocal
 from app.database.legacy_db import init_legacy_pool, close_legacy_pool
-from app.routers import admin, admin_logs, auth, chamados, clientes, mapa, pages, monitoramento
+from app.routers import admin, admin_logs, auth, chamados, clientes, downloads, mapa, pages, monitoramento
 from app.routers.auth import limiter
 from app.services.auditoria_service import registrar_evento_auditoria
 from app.services.sla_monitor_service import verificar_sla_e_notificar
@@ -188,6 +188,7 @@ app.include_router(clientes.router)
 app.include_router(chamados.router)
 app.include_router(admin.router)
 app.include_router(admin_logs.router)
+app.include_router(downloads.router)
 app.include_router(mapa.router)
 app.include_router(monitoramento.router)
 
