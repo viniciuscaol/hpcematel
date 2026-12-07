@@ -77,7 +77,7 @@ async def pagina_download(
     return templates.TemplateResponse("downloads/index.html", {
         "request": request, "arquivos": arquivos, "categorias": categorias,
         "busca": busca, "categoria_selecionada": categoria,
-        "formatar_tamanho": _formatar_tamanho,
+        "formatar_tamanho": _formatar_tamanho, "ocultar_rodape_padrao": True,
     })
 
 
