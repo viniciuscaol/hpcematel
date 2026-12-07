@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Central de Downloads - CEMATEL{% endblock %}
+{% block content %}
+<div class="downloads-shell">
+  <header class="downloads-header">
+    <a class="downloads-brand" href="/download">
+      <img src="/static/logo-telemedicina.png" alt="Telemedicina da Bahia">
+      <span>CEMATEL <small>Central de Downloads</small></span>
+    </a>
+    <a class="downloads-header-link" href="/login?next=/admin/downloads">Acesso administrativo</a>
+  </header>
+
+  <main class="downloads-main">
+    <section class="downloads-hero">
+      <span class="downloads-eyebrow">SUPORTE CEMATEL</span>
+      <h1>Central de Downloads</h1>
+      <p>Programas, drivers e ferramentas utilizados pela nossa equipe no atendimento aos clientes.</p>
+      <form class="downloads-filtros" method="get" action="/download">
+        <label class="downloads-busca">
+          <span class="sr-only">Pesquisar arquivos</span>
+          <span aria-hidden="true">⌕</span>
+          <input type="search" name="busca" value="{{ busca }}" placeholder="O que você está procurando?">
+        </label>
+        <select name="categoria" aria-label="Filtrar por categoria">
+          <option value="">Todas as categorias</option>
+          {% for item in categorias %}
+          <option value="{{ item }}" {% if categoria_selecionada == item %}selected{% endif %}>{{ item }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">Buscar</button>
+      </form>
+    </section>
+
+    <section class="downloads-lista">
+      <div class="downloads-lista-topo">
+        <div><h2>Arquivos disponíveis</h2><p>{{ arquivos|length }} arquivo(s) encontrado(s)</p></div>
+      </div>
+      {% if arquivos %}
+      <div class="downloads-grid">
+        {% for item in arquivos %}
+        <article class="download-card">
+          <div class="download-card-icone" aria-hidden="true">↓</div>
+          <div class="download-card-conteudo">
+            <div class="download-card-tags">
+              <span>{{ item.categoria }}</span>
+              {% if item.plataforma %}<span>{{ item.plataforma }}</span>{% endif %}
+            </div>
+            <h3>{{ item.titulo }}</h3>
+            <p>{{ item.descricao or "Arquivo disponibilizado pela equipe de suporte CEMATEL." }}</p>
+            <div class="download-card-meta">
+              {% if item.versao %}<span>Versão {{ item.versao }}</span>{% endif %}
+              <span>{{ formatar_tamanho(item.tamanho_bytes) }}</span>
+              <span>{{ item.total_downloads }} download(s)</span>
+            </div>
+          </div>
+          <a class="download-card-botao" href="/download/{{ item.id }}" download>
+            <span aria-hidden="true">↓</span> Baixar arquivo
+          </a>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="downloads-vazio">
+        <span aria-hidden="true">⌕</span>
+        <h3>Nenhum arquivo encontrado</h3>
+        <p>Tente alterar os termos da pesquisa ou selecionar outra categoria.</p>
+        {% if busca or categoria_selecionada %}<a href="/download">Limpar filtros</a>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+    <p class="downloads-aviso">Utilize os arquivos somente conforme as orientações da equipe de suporte CEMATEL.</p>
+  </main>
+  <footer class="downloads-footer">CEMATEL · Telemedicina da Bahia · © {{ ano_atual }}</footer>
+</div>
+{% endblock %}

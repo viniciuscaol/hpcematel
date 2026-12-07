@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Gerenciar Downloads - {{ app_name }}{% endblock %}
+{% block content %}
+<div class="app-shell">
+  {% include "partials/topbar.html" %}
+  <main class="content">
+    <div class="page-header">
+      <div><a class="voltar-link" href="/admin">← Administração</a><h1>Central de Downloads</h1><p class="sem-resultado">Cadastre, edite, publique ou retire arquivos da página pública.</p></div>
+      <a href="/download" class="button-link" target="_blank" rel="noopener">Ver página pública ↗</a>
+    </div>
+
+    {% if request.query_params.get('salvo') %}<div class="downloads-alerta sucesso">Arquivo cadastrado e publicado com sucesso.</div>{% endif %}
+    {% if request.query_params.get('atualizado') %}<div class="downloads-alerta sucesso">Informações atualizadas.</div>{% endif %}
+    {% if request.query_params.get('excluido') %}<div class="downloads-alerta sucesso">Arquivo excluído.</div>{% endif %}
+
+    <section class="dashboard-painel downloads-admin-form">
+      <h2>Adicionar novo arquivo</h2>
+      <form method="post" action="/admin/downloads" enctype="multipart/form-data" class="chamado-form">
+        <label for="titulo">Nome que será exibido *</label>
+        <input id="titulo" name="titulo" required maxlength="150" placeholder="Ex.: Instalador do software de ECG">
+        <label for="descricao">Descrição</label>
+        <textarea id="descricao" name="descricao" rows="3" maxlength="2000" placeholder="Explique para que serve este arquivo."></textarea>
+        <div class="downloads-form-grid">
+          <div><label for="categoria">Categoria *</label><input id="categoria" name="categoria" required maxlength="80" placeholder="Ex.: Programas"></div>
+          <div><label for="plataforma">Sistema / plataforma</label><input id="plataforma" name="plataforma" maxlength="80" placeholder="Ex.: Windows 10/11"></div>
+          <div><label for="versao">Versão</label><input id="versao" name="versao" maxlength="40" placeholder="Ex.: 2.4.1"></div>
+        </div>
+        <label for="arquivo">Arquivo *</label>
+        <input id="arquivo" name="arquivo" type="file" required accept=".exe,.msi,.msix,.zip,.7z,.rar,.pdf,.iso,.cab">
+        <small class="sem-resultado">Formatos permitidos: EXE, MSI, MSIX, ZIP, 7Z, RAR, PDF, ISO e CAB. Limite de 250 MB.</small>
+        <button type="submit" class="button-link downloads-submit">Enviar e publicar</button>
+      </form>
+    </section>
+
+    <section class="dashboard-painel">
+      <div class="page-header"><h2>Arquivos cadastrados ({{ arquivos|length }})</h2></div>
+      {% if arquivos %}
+      <div class="tabela-scroll">
+        <table class="chamados-tabela">
+          <thead><tr><th>Arquivo</th><th>Categoria</th><th>Tamanho</th><th>Downloads</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody>
+          {% for item in arquivos %}
+          <tr>
+            <td><strong>{{ item.titulo }}</strong><small class="download-admin-filename">{{ item.nome_original }}</small></td>
+            <td>{{ item.categoria }}</td>
+            <td>{{ formatar_tamanho(item.tamanho_bytes) }}</td>
+            <td>{{ item.total_downloads }}</td>
+            <td><span class="download-status {% if item.ativo %}ativo{% else %}inativo{% endif %}">{{ "Publicado" if item.ativo else "Oculto" }}</span></td>
+            <td>
+              <details class="download-editar"><summary>Editar</summary>
+                <form method="post" action="/admin/downloads/{{ item.id }}/editar" class="download-editar-form">
+                  <label>Nome<input name="titulo" value="{{ item.titulo }}" required maxlength="150"></label>
+                  <label>Descrição<textarea name="descricao" rows="2">{{ item.descricao or "" }}</textarea></label>
+                  <label>Categoria<input name="categoria" value="{{ item.categoria }}" required maxlength="80"></label>
+                  <label>Plataforma<input name="plataforma" value="{{ item.plataforma or "" }}" maxlength="80"></label>
+                  <label>Versão<input name="versao" value="{{ item.versao or "" }}" maxlength="40"></label>
+                  <button type="submit" class="button-link">Salvar alterações</button>
+                </form>
+              </details>
+              <form method="post" action="/admin/downloads/{{ item.id }}/toggle" class="download-acao-form">
+                <button type="submit" class="link-button">{{ "Ocultar" if item.ativo else "Publicar" }}</button>
+              </form>
+              <form method="post" action="/admin/downloads/{{ item.id }}/excluir" class="download-acao-form" onsubmit="return confirm('Excluir permanentemente este arquivo?')">
+                <button type="submit" class="link-button download-excluir">Excluir</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="sem-resultado">Nenhum arquivo cadastrado ainda.</p>{% endif %}
+    </section>
+  </main>
+</div>
+{% endblock %}
