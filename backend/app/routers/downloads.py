@@ -14,13 +14,13 @@ from app.auth.authorization import exigir_papel
 from app.config import settings
 from app.database.helpdesk_db import get_helpdesk_db
 from app.models.download import DownloadArquivo
-from app.services.contato_service import PAPEL_ADMIN
+from app.services.contato_service import PAPEL_ADMIN, PAPEL_TECNICO
 from app.templates_config import templates
 from app.routers.auth import limiter
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["downloads"])
-ADMIN = exigir_papel(PAPEL_ADMIN)
+ADMIN = exigir_papel(PAPEL_ADMIN, PAPEL_TECNICO)
 
 # Instaladores, pacotes compactados, imagens de mídia e documentação.
 EXTENSOES_PERMITIDAS = {
