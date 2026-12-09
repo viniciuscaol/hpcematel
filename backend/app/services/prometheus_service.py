@@ -1,5 +1,6 @@
 """Consultas de leitura ao Prometheus para o resumo de rede/WAN."""
 import asyncio
+import math
 from typing import Any
 
 import httpx
@@ -21,6 +22,8 @@ def _vetor(resultado: dict[str, Any]) -> list[dict[str, Any]]:
     for item in resultado.get("data", {}).get("result", []):
         try:
             valor = float(item["value"][1])
+            if not math.isfinite(valor):
+                continue
         except (KeyError, IndexError, TypeError, ValueError):
             continue
         saida.append({"labels": item.get("metric", {}), "valor": valor})
