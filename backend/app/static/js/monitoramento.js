@@ -46,39 +46,97 @@
       desenharGrafico();
     } catch(e) {$("monitor-status").textContent="Falha na consulta";$("monitor-status").className="monitor-status offline"}
   }
-  const nomeDestino = (v) => ({central:"Central",cloudflare:"Cloudflare",google:"Google"}[String(v).toLowerCase()] || String(v));
-  function preencherTabela(id, linhas, colunas, vazio) {
-    const corpo=$(id); corpo.replaceChildren();
-    if(!linhas.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=colunas;td.textContent=vazio;tr.append(td);corpo.append(tr);return;}
-    linhas.forEach(valores=>{const tr=document.createElement("tr");valores.forEach(valor=>{const td=document.createElement("td");td.textContent=valor;tr.append(td);});corpo.append(tr);});
+  const OPERADORAS=["CLARO","VIVO","TIM"];
+  const cores={CLARO:"#16a34a",VIVO:"#2563eb",TIM:"#dc2626"};
+  let resumoRede=null,historicoRede=null;
+  function desenharMiniGrafico(canvas, series, cor, segunda=null) {
+    if(!canvas)return;
+    const largura=Math.max(120,canvas.clientWidth||240),altura=54,escala=window.devicePixelRatio||1;
+    canvas.width=largura*escala;canvas.height=altura*escala;
+    const ctx=canvas.getContext("2d");ctx.scale(escala,escala);ctx.clearRect(0,0,largura,altura);
+    const conjuntos=[{dados:series||[],cor},...(segunda?[{dados:segunda.dados||[],cor:segunda.cor}]:[])];
+    const todos=conjuntos.flatMap(s=>s.dados.map(p=>Number(p[1])).filter(Number.isFinite));
+    if(!todos.length){ctx.fillStyle="#9ca3af";ctx.font="11px sans-serif";ctx.fillText("Sem histórico disponível",4,30);return;}
+    const max=Math.max(...todos,1),min=Math.min(0,...todos),amplitude=Math.max(1,max-min);
+    conjuntos.forEach(s=>{
+      const pontos=s.dados.filter(p=>Number.isFinite(Number(p[1])));
+      if(!pontos.length)return;
+      ctx.beginPath();ctx.strokeStyle=s.cor;ctx.lineWidth=2;
+      pontos.forEach((p,i)=>{
+        const x=4+(i/Math.max(1,pontos.length-1))*(largura-8);
+        const y=altura-5-((Number(p[1])-min)/amplitude)*(altura-12);
+        if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      });
+      ctx.stroke();
+    });
+  }
+  function obterEstadoOperadora(wan) {
+    const dados=resumoRede||{},latencias=(dados.latencia||[]).filter(x=>x.labels.wan===wan).map(x=>x.valor).filter(Number.isFinite);
+    const perdas=(dados.perda||[]).filter(x=>x.labels.wan===wan).map(x=>x.valor).filter(Number.isFinite);
+    const disponibilidade=(dados.disponibilidade||[]).filter(x=>x.labels.wan===wan).map(x=>x.valor).filter(Number.isFinite);
+    const trafego=(dados.trafego||[]).filter(x=>x.labels.wan===wan);
+    const media=latencias.length?latencias.reduce((a,b)=>a+b,0)/latencias.length:null;
+    const perda=perdas.length?Math.max(...perdas):null;
+    const online=disponibilidade.length?Math.min(...disponibilidade)>=1:(perda!==null?perda<100:latencias.length>0);
+    const taxa={download:0,upload:0};
+    trafego.forEach(x=>{if(x.labels.direction==="download")taxa.download=x.valor;if(x.labels.direction==="upload")taxa.upload=x.valor;});
+    return {latencia:media,perda,online,taxa};
+  }
+  function serieHistorica(tipo,wan,direcao=null) {
+    const grupos=(historicoRede&&historicoRede[tipo])||[];
+    const item=grupos.find(x=>x.labels.wan===wan&&(!direcao||x.labels.direction===direcao));
+    return item?item.valores:[];
+  }
+  function renderizarCardsRede() {
+    const container=$("rede-cards");if(!container)return;
+    container.innerHTML=OPERADORAS.map(wan=>{
+      const x=obterEstadoOperadora(wan),lat=x.latencia===null?"--":x.latencia.toFixed(1)+" ms";
+      const perda=x.perda===null?"--":x.perda.toFixed(1)+"%";
+      const estado=x.online?"Conectada":"Indisponível";
+      const classe=x.online?"online":"offline";
+      return `<article class="rede-wan-card ${classe}">
+        <div class="rede-wan-topo"><h4>${wan}</h4><span class="rede-wan-status">${estado}</span></div>
+        <div class="rede-wan-indicadores">
+          <div><span>Latência média</span><strong>${lat}</strong></div>
+          <div><span>Perda de pacotes</span><strong>${perda}</strong></div>
+        </div>
+        <div class="rede-wan-grafico"><div><span>Latência · 60 min</span><canvas id="rede-lat-${wan}" aria-label="Histórico de latência da ${wan}"></canvas></div></div>
+        <div class="rede-wan-grafico"><div><span>Tráfego · Mbps</span><canvas id="rede-traf-${wan}" aria-label="Histórico de tráfego da ${wan}"></canvas></div>
+          <div class="rede-wan-taxas"><span>↓ ${x.taxa.download.toFixed(2)} Mbps</span><span>↑ ${x.taxa.upload.toFixed(2)} Mbps</span></div>
+        </div>
+      </article>`;
+    }).join("");
+    OPERADORAS.forEach(wan=>{
+      desenharMiniGrafico($("rede-lat-"+wan),serieHistorica("latencia",wan),cores[wan]);
+      desenharMiniGrafico($("rede-traf-"+wan),serieHistorica("trafego",wan,"download"),cores[wan],
+        {dados:serieHistorica("trafego",wan,"upload"),cor:"#0ea5e9"});
+    });
   }
   async function atualizarRede() {
     const status=$("rede-status");
     try {
       const resposta=await fetch("/api/monitoramento/rede");
       if(!resposta.ok)throw new Error("Consulta indisponível");
-      const d=await resposta.json();
-      if(!d.online)throw new Error(d.erro||"Prometheus indisponível");
+      const dados=await resposta.json();
+      if(!dados.online)throw new Error(dados.erro||"Prometheus indisponível");
+      resumoRede=dados;
       status.textContent="Prometheus conectado";status.className="monitor-status online";
-      const mapa={};
-      (d.latencia||[]).forEach(x=>{const k=x.labels.wan+"|"+x.labels.target;mapa[k]=mapa[k]||{wan:x.labels.wan,target:x.labels.target};mapa[k].latencia=x.valor;});
-      (d.perda||[]).forEach(x=>{const k=x.labels.wan+"|"+x.labels.target;mapa[k]=mapa[k]||{wan:x.labels.wan,target:x.labels.target};mapa[k].perda=x.valor;});
-      (d.disponibilidade||[]).forEach(x=>{const k=x.labels.wan+"|"+x.labels.target;mapa[k]=mapa[k]||{wan:x.labels.wan,target:x.labels.target};mapa[k].disponivel=x.valor;});
-      const qualidade=Object.values(mapa).sort((a,b)=>String(a.wan).localeCompare(String(b.wan))||String(a.target).localeCompare(String(b.target))).map(x=>[
-        String(x.wan||"--"),nomeDestino(x.target||"--"),
-        Number.isFinite(x.latencia)?x.latencia.toFixed(1)+" ms":"--",
-        Number.isFinite(x.perda)?x.perda.toFixed(1)+"%":"--",
-        x.disponivel===undefined?"--":(x.disponivel>=1?"Respondendo":"Sem resposta")
-      ]);
-      preencherTabela("rede-qualidade",qualidade,5,"Sem métricas de qualidade disponíveis.");
-      const trafego={};
-      (d.trafego||[]).forEach(x=>{const wan=x.labels.wan||"--";trafego[wan]=trafego[wan]||{download:0,upload:0};if(x.labels.direction==="download")trafego[wan].download=x.valor;if(x.labels.direction==="upload")trafego[wan].upload=x.valor;});
-      const linhas=Object.keys(trafego).sort().map(w=>[w,trafego[w].download.toFixed(2)+" Mbps",trafego[w].upload.toFixed(2)+" Mbps"]);
-      preencherTabela("rede-trafego",linhas,3,"Sem métricas de tráfego disponíveis.");
+      renderizarCardsRede();
     } catch(e) {
       status.textContent="Rede indisponível";status.className="monitor-status offline";
-      preencherTabela("rede-qualidade",[],5,"Não foi possível consultar o Prometheus.");
-      preencherTabela("rede-trafego",[],3,"Não foi possível consultar o Prometheus.");
+      const container=$("rede-cards");
+      if(container)container.innerHTML='<p class="monitor-rede-vazio">Não foi possível consultar o Prometheus.</p>';
+    }
+  }
+  async function atualizarHistoricoRede() {
+    try {
+      const resposta=await fetch("/api/monitoramento/rede/historico?minutos=60");
+      if(!resposta.ok)throw new Error("Histórico indisponível");
+      const dados=await resposta.json();
+      if(!dados.online)throw new Error(dados.erro||"Histórico indisponível");
+      historicoRede=dados;renderizarCardsRede();
+    } catch(e) {
+      historicoRede=null;renderizarCardsRede();
     }
   }
   const formPanico = $("form-panico");
@@ -116,5 +174,5 @@
       botao.disabled=false;
     }
   });
-  window.addEventListener("resize",desenharGrafico);atualizar();atualizarRede();setInterval(atualizar,5000);setInterval(atualizarRede,15000);
+  window.addEventListener("resize",()=>{desenharGrafico();renderizarCardsRede();});atualizar();atualizarRede();atualizarHistoricoRede();setInterval(atualizar,5000);setInterval(atualizarRede,15000);setInterval(atualizarHistoricoRede,60000);
 })();
