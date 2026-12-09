@@ -100,9 +100,11 @@
           <div><span>Latência média</span><strong>${lat}</strong></div>
           <div><span>Perda de pacotes</span><strong>${perda}</strong></div>
         </div>
-        <div class="rede-wan-grafico"><div><span>Latência · 60 min</span><canvas id="rede-lat-${wan}" aria-label="Histórico de latência da ${wan}"></canvas></div></div>
-        <div class="rede-wan-grafico"><div><span>Tráfego · Mbps</span><canvas id="rede-traf-${wan}" aria-label="Histórico de tráfego da ${wan}"></canvas></div>
-          <div class="rede-wan-taxas"><span>↓ ${x.taxa.download.toFixed(2)} Mbps</span><span>↑ ${x.taxa.upload.toFixed(2)} Mbps</span></div>
+        <div class="rede-wan-graficos">
+          <div class="rede-wan-grafico"><div><span>Latência · 60 min</span><canvas id="rede-lat-${wan}" aria-label="Histórico de latência da ${wan}"></canvas></div></div>
+          <div class="rede-wan-grafico"><div><span>Tráfego · Mbps</span><canvas id="rede-traf-${wan}" aria-label="Histórico de tráfego da ${wan}"></canvas></div>
+            <div class="rede-wan-taxas"><span>↓ ${x.taxa.download.toFixed(2)} Mbps</span><span>↑ ${x.taxa.upload.toFixed(2)} Mbps</span></div>
+          </div>
         </div>
       </article>`;
     }).join("");
