@@ -24,13 +24,14 @@
         <span id="rede-status" class="monitor-status offline">Aguardando dados...</span>
       </div>
       <div class="monitor-rede-bloco">
-        <h3>Latência e perda de pacotes</h3>
-        <div class="table-wrap"><table><thead><tr><th>Operadora</th><th>Destino</th><th>Latência</th><th>Perda</th><th>ICMP</th></tr></thead><tbody id="rede-qualidade"><tr><td colspan="5">Aguardando coleta...</td></tr></tbody></table></div>
-      </div>
-      <div class="monitor-rede-bloco">
-        <h3>Consumo de rede</h3>
-        <div class="table-wrap"><table><thead><tr><th>Operadora</th><th>Download</th><th>Upload</th></tr></thead><tbody id="rede-trafego"><tr><td colspan="3">Aguardando coleta...</td></tr></tbody></table></div>
-        <p class="monitor-rede-legenda">Valores em Mbps, calculados pela taxa média dos últimos 5 minutos para os dispositivos monitorados. Não representam teste de velocidade contratada.</p>
+        <div class="monitor-rede-subtitulo">
+          <h3>Operadoras e qualidade da conexão</h3>
+          <span>Histórico de 60 minutos</span>
+        </div>
+        <div id="rede-cards" class="rede-cards">
+          <p class="monitor-rede-vazio">Aguardando métricas das operadoras...</p>
+        </div>
+        <p class="monitor-rede-legenda">Latência média dos destinos monitorados e perda máxima observada por operadora. Tráfego calculado pela taxa média dos últimos 5 minutos para os dispositivos monitorados; não representa teste de velocidade contratada.</p>
       </div>
     </section>
     <section class="monitor-card monitor-panic">
