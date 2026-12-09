@@ -18,6 +18,21 @@
       <article class="monitor-card monitor-chart"><div class="monitor-card-heading"><h2>Histórico</h2><span>Últimos 60 minutos</span></div><canvas id="monitor-chart" height="130"></canvas></article>
       <article class="monitor-card monitor-processos"><h2>Processos com maior consumo</h2><div class="table-wrap"><table><thead><tr><th>Processo</th><th>PID</th><th>CPU</th><th>RAM</th></tr></thead><tbody id="processos"><tr><td colspan="4">Aguardando coleta...</td></tr></tbody></table></div></article>
     </section>
+    <section class="monitor-card monitor-rede">
+      <div class="monitor-card-heading">
+        <div><h2>Rede e conectividade WAN</h2><p class="monitor-rede-legenda">Qualidade dos destinos monitorados e consumo agregado por operadora.</p></div>
+        <span id="rede-status" class="monitor-status offline">Aguardando dados...</span>
+      </div>
+      <div class="monitor-rede-bloco">
+        <h3>Latência e perda de pacotes</h3>
+        <div class="table-wrap"><table><thead><tr><th>Operadora</th><th>Destino</th><th>Latência</th><th>Perda</th><th>ICMP</th></tr></thead><tbody id="rede-qualidade"><tr><td colspan="5">Aguardando coleta...</td></tr></tbody></table></div>
+      </div>
+      <div class="monitor-rede-bloco">
+        <h3>Consumo de rede</h3>
+        <div class="table-wrap"><table><thead><tr><th>Operadora</th><th>Download</th><th>Upload</th></tr></thead><tbody id="rede-trafego"><tr><td colspan="3">Aguardando coleta...</td></tr></tbody></table></div>
+        <p class="monitor-rede-legenda">Valores em Mbps, calculados pela taxa média dos últimos 5 minutos para os dispositivos monitorados. Não representam teste de velocidade contratada.</p>
+      </div>
+    </section>
     <section class="monitor-card monitor-panic">
       <div><h2>Botão de pânico</h2><p>Executa somente o script de emergência configurado no servidor.</p></div>
       <button id="abrir-panico" class="monitor-panic-button" type="button" disabled>EMERGÊNCIA NÃO CONFIGURADA</button>
