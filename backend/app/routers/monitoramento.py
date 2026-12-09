@@ -9,6 +9,7 @@ from app.database.helpdesk_db import get_helpdesk_db
 from app.models.monitoramento import MonitoramentoAcao
 from app.services.contato_service import PAPEL_ADMIN, PAPEL_TECNICO
 from app.services.monitoramento_service import obter_estado, obter_historico, coletar_e_salvar, executar_panico, panico_configurado
+from app.services.prometheus_service import obter_resumo_rede
 from app.templates_config import templates
 from app.routers.auth import limiter
 
@@ -19,6 +20,11 @@ ACESSO = exigir_papel(PAPEL_ADMIN, PAPEL_TECNICO)
 @router.get("/monitoramento", response_class=HTMLResponse)
 async def pagina_monitoramento(request: Request, usuario: dict = Depends(ACESSO)):
     return templates.TemplateResponse("monitoramento.html", {"request": request, "usuario": usuario})
+
+
+@router.get("/api/monitoramento/rede")
+async def rede_monitoramento(usuario: dict = Depends(ACESSO)):
+    return await obter_resumo_rede()
 
 
 @router.get("/api/monitoramento/status")
