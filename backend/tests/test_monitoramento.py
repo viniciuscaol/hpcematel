@@ -254,3 +254,23 @@ async def test_api_historico_rede_bloqueia_papel_cac(client, contexto_monitorame
 
     assert resposta.status_code == 403
     obter.assert_not_awaited()
+
+
+def test_historico_prometheus_descarta_amostras_nao_finitas():
+    from app.services.prometheus_service import _matriz
+
+    resultado = {
+        "data": {
+            "result": [
+                {
+                    "metric": {"wan": "CLARO"},
+                    "values": [[1, "30.5"], [2, "NaN"], [3, "+Inf"], [4, "31.5"]],
+                },
+                {"metric": {"wan": "TIM"}, "values": [[1, "NaN"]]},
+            ]
+        }
+    }
+
+    assert _matriz(resultado) == [
+        {"labels": {"wan": "CLARO"}, "valores": [[1.0, 30.5], [4.0, 31.5]]}
+    ]
