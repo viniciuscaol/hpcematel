@@ -72,3 +72,5 @@
     width: 100%;
   }
 }
+
+.monitor-rede{margin-bottom:16px}.monitor-rede h2{margin-bottom:4px}.monitor-rede-bloco{margin-top:20px}.monitor-rede-bloco h3{font-size:.92rem;margin:0 0 10px}.monitor-rede .table-wrap{overflow-x:auto}.monitor-rede table{width:100%;border-collapse:collapse;font-size:.88rem}.monitor-rede th,.monitor-rede td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--color-border,#e5e7eb);white-space:nowrap}.monitor-rede th{color:var(--color-muted,#6b7280);font-weight:700}.monitor-rede-legenda{margin:4px 0 0;color:var(--color-muted,#6b7280);font-size:.82rem}.monitor-rede-bloco .monitor-rede-legenda{margin-top:10px}
