@@ -223,3 +223,34 @@ SwapFree: 0 kB
         "memoria_percentual": 19.6,
         "threads": 167,
     }
+
+
+
+async def test_api_historico_rede_restringe_por_papel(client, contexto_monitoramento, monkeypatch):
+    from app.routers import monitoramento
+
+    autenticar_monitoramento(client)
+    contexto_monitoramento.papel.return_value = "TECNICO"
+    historico = {"online": True, "latencia": [], "trafego": [], "minutos": 60}
+    obter = AsyncMock(return_value=historico)
+    monkeypatch.setattr(monitoramento, "obter_historico_rede", obter)
+
+    resposta = await client.get("/api/monitoramento/rede/historico?minutos=60")
+
+    assert resposta.status_code == 200
+    assert resposta.json() == historico
+    obter.assert_awaited_once_with(60)
+
+
+async def test_api_historico_rede_bloqueia_papel_cac(client, contexto_monitoramento, monkeypatch):
+    from app.routers import monitoramento
+
+    autenticar_monitoramento(client)
+    contexto_monitoramento.papel.return_value = "CAC"
+    obter = AsyncMock()
+    monkeypatch.setattr(monitoramento, "obter_historico_rede", obter)
+
+    resposta = await client.get("/api/monitoramento/rede/historico?minutos=60")
+
+    assert resposta.status_code == 403
+    obter.assert_not_awaited()
