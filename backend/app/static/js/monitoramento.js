@@ -46,6 +46,41 @@
       desenharGrafico();
     } catch(e) {$("monitor-status").textContent="Falha na consulta";$("monitor-status").className="monitor-status offline"}
   }
+  const nomeDestino = (v) => ({central:"Central",cloudflare:"Cloudflare",google:"Google"}[String(v).toLowerCase()] || String(v));
+  function preencherTabela(id, linhas, colunas, vazio) {
+    const corpo=$(id); corpo.replaceChildren();
+    if(!linhas.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=colunas;td.textContent=vazio;tr.append(td);corpo.append(tr);return;}
+    linhas.forEach(valores=>{const tr=document.createElement("tr");valores.forEach(valor=>{const td=document.createElement("td");td.textContent=valor;tr.append(td);});corpo.append(tr);});
+  }
+  async function atualizarRede() {
+    const status=$("rede-status");
+    try {
+      const resposta=await fetch("/api/monitoramento/rede");
+      if(!resposta.ok)throw new Error("Consulta indisponível");
+      const d=await resposta.json();
+      if(!d.online)throw new Error(d.erro||"Prometheus indisponível");
+      status.textContent="Prometheus conectado";status.className="monitor-status online";
+      const mapa={};
+      (d.latencia||[]).forEach(x=>{const k=x.labels.wan+"|"+x.labels.target;mapa[k]=mapa[k]||{wan:x.labels.wan,target:x.labels.target};mapa[k].latencia=x.valor;});
+      (d.perda||[]).forEach(x=>{const k=x.labels.wan+"|"+x.labels.target;mapa[k]=mapa[k]||{wan:x.labels.wan,target:x.labels.target};mapa[k].perda=x.valor;});
+      (d.disponibilidade||[]).forEach(x=>{const k=x.labels.wan+"|"+x.labels.target;mapa[k]=mapa[k]||{wan:x.labels.wan,target:x.labels.target};mapa[k].disponivel=x.valor;});
+      const qualidade=Object.values(mapa).sort((a,b)=>String(a.wan).localeCompare(String(b.wan))||String(a.target).localeCompare(String(b.target))).map(x=>[
+        String(x.wan||"--"),nomeDestino(x.target||"--"),
+        Number.isFinite(x.latencia)?x.latencia.toFixed(1)+" ms":"--",
+        Number.isFinite(x.perda)?x.perda.toFixed(1)+"%":"--",
+        x.disponivel===undefined?"--":(x.disponivel>=1?"Respondendo":"Sem resposta")
+      ]);
+      preencherTabela("rede-qualidade",qualidade,5,"Sem métricas de qualidade disponíveis.");
+      const trafego={};
+      (d.trafego||[]).forEach(x=>{const wan=x.labels.wan||"--";trafego[wan]=trafego[wan]||{download:0,upload:0};if(x.labels.direction==="download")trafego[wan].download=x.valor;if(x.labels.direction==="upload")trafego[wan].upload=x.valor;});
+      const linhas=Object.keys(trafego).sort().map(w=>[w,trafego[w].download.toFixed(2)+" Mbps",trafego[w].upload.toFixed(2)+" Mbps"]);
+      preencherTabela("rede-trafego",linhas,3,"Sem métricas de tráfego disponíveis.");
+    } catch(e) {
+      status.textContent="Rede indisponível";status.className="monitor-status offline";
+      preencherTabela("rede-qualidade",[],5,"Não foi possível consultar o Prometheus.");
+      preencherTabela("rede-trafego",[],3,"Não foi possível consultar o Prometheus.");
+    }
+  }
   const formPanico = $("form-panico");
   const camposPanico = $("panico-campos");
   const sucessoPanico = $("panico-sucesso");
@@ -81,5 +116,5 @@
       botao.disabled=false;
     }
   });
-  window.addEventListener("resize",desenharGrafico);atualizar();setInterval(atualizar,5000);
+  window.addEventListener("resize",desenharGrafico);atualizar();atualizarRede();setInterval(atualizar,5000);setInterval(atualizarRede,15000);
 })();
