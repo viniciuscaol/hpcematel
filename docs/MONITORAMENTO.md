@@ -58,3 +58,12 @@ Alertas críticos são gravados na mesma fila persistente de mensagens do Help D
 5. Conferir que a senha antiga deixa de funcionar e que a nova aparece no grupo.
 6. Revisar sudo e o procedimento de retorno.
 7. Só então configurar o script real e aprovar a implantação em produção.
+
+
+## Resumo de rede e WAN
+
+A página `/monitoramento` também apresenta qualidade dos destinos e consumo agregado das WANs a partir do Prometheus existente. A API `GET /api/monitoramento/rede` exige papel `ADMIN` ou `TECNICO`, assim como as demais rotas do painel.
+
+A URL é configurada por `PROMETHEUS_URL`; o padrão no código é `http://10.42.1.1:9095`. O backend executa consultas de leitura às métricas `cematel_icmp_rtt_ms`, `cematel_icmp_loss_percent`, `cematel_icmp_success` e `cematel_host_bytes_total`. A taxa de tráfego usa janela de 5 minutos e é exibida em Mbps. Esses valores representam consumo agregado dos dispositivos monitorados, não teste de velocidade ou capacidade contratada.
+
+A consulta é independente da coleta SSH. Se o Prometheus estiver indisponível, o painel de rede informa a falha sem interromper o monitoramento do servidor. O navegador atualiza esse resumo a cada 15 segundos.

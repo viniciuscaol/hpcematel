@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     monitor_ssh_key_passphrase: str = ""
     monitor_poll_interval: int = 5
 
+    # Prometheus (somente leitura)
+    prometheus_url: str = "http://10.42.1.1:9095"
+
     # MONITOR_PANIC_PASSWORD é apenas a credencial inicial (bootstrap).
     # Depois da primeira inicialização, a senha vigente fica cifrada no banco.
     monitor_panic_password: str = ""
