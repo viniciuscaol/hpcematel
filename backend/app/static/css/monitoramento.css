@@ -74,3 +74,27 @@
 }
 
 .monitor-rede{margin-bottom:16px}.monitor-rede h2{margin-bottom:4px}.monitor-rede-bloco{margin-top:20px}.monitor-rede-bloco h3{font-size:.92rem;margin:0 0 10px}.monitor-rede .table-wrap{overflow-x:auto}.monitor-rede table{width:100%;border-collapse:collapse;font-size:.88rem}.monitor-rede th,.monitor-rede td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--color-border,#e5e7eb);white-space:nowrap}.monitor-rede th{color:var(--color-muted,#6b7280);font-weight:700}.monitor-rede-legenda{margin:4px 0 0;color:var(--color-muted,#6b7280);font-size:.82rem}.monitor-rede-bloco .monitor-rede-legenda{margin-top:10px}
+
+
+/* Cards WAN com gráficos compactos de 60 minutos. */
+.monitor-rede-subtitulo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.monitor-rede-subtitulo h3{font-size:.92rem;margin:0}
+.monitor-rede-subtitulo>span{font-size:.78rem;color:var(--color-muted,#6b7280)}
+.rede-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.rede-wan-card{min-width:0;border:1px solid var(--color-border,#e5e7eb);border-radius:10px;padding:15px;background:var(--color-surface,#fff)}
+.rede-wan-card.offline{border-color:#fca5a5;background:color-mix(in srgb,#fee2e2 22%,var(--color-surface,#fff))}
+.rede-wan-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.rede-wan-topo h4{font-size:1rem;margin:0}
+.rede-wan-status{font-size:.74rem;font-weight:700;border-radius:20px;padding:5px 9px;background:#dcfce7;color:#166534}
+.rede-wan-card.offline .rede-wan-status{background:#fee2e2;color:#991b1b}
+.rede-wan-indicadores{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.rede-wan-indicadores>div{display:grid;gap:4px}
+.rede-wan-indicadores span,.rede-wan-grafico>div>span{font-size:.75rem;color:var(--color-muted,#6b7280)}
+.rede-wan-indicadores strong{font-size:1.2rem;font-variant-numeric:tabular-nums}
+.rede-wan-card.offline .rede-wan-indicadores strong{color:#b91c1c}
+.rede-wan-grafico{border-top:1px solid var(--color-border,#e5e7eb);padding-top:9px;margin-top:9px}
+.rede-wan-grafico canvas{display:block;width:100%;height:54px;margin-top:4px}
+.rede-wan-taxas{display:flex;justify-content:space-between;gap:8px;font-size:.73rem;color:var(--color-muted,#6b7280);font-variant-numeric:tabular-nums}
+.monitor-rede-vazio{grid-column:1/-1;color:var(--color-muted,#6b7280);font-size:.88rem}
+@media(max-width:900px){.rede-cards{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.rede-cards{grid-template-columns:1fr}.monitor-rede-subtitulo{align-items:flex-start;flex-direction:column}}

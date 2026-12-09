@@ -223,3 +223,54 @@ SwapFree: 0 kB
         "memoria_percentual": 19.6,
         "threads": 167,
     }
+
+
+
+async def test_api_historico_rede_restringe_por_papel(client, contexto_monitoramento, monkeypatch):
+    from app.routers import monitoramento
+
+    autenticar_monitoramento(client)
+    contexto_monitoramento.papel.return_value = "TECNICO"
+    historico = {"online": True, "latencia": [], "trafego": [], "minutos": 60}
+    obter = AsyncMock(return_value=historico)
+    monkeypatch.setattr(monitoramento, "obter_historico_rede", obter)
+
+    resposta = await client.get("/api/monitoramento/rede/historico?minutos=60")
+
+    assert resposta.status_code == 200
+    assert resposta.json() == historico
+    obter.assert_awaited_once_with(60)
+
+
+async def test_api_historico_rede_bloqueia_papel_cac(client, contexto_monitoramento, monkeypatch):
+    from app.routers import monitoramento
+
+    autenticar_monitoramento(client)
+    contexto_monitoramento.papel.return_value = "CAC"
+    obter = AsyncMock()
+    monkeypatch.setattr(monitoramento, "obter_historico_rede", obter)
+
+    resposta = await client.get("/api/monitoramento/rede/historico?minutos=60")
+
+    assert resposta.status_code == 403
+    obter.assert_not_awaited()
+
+
+def test_historico_prometheus_descarta_amostras_nao_finitas():
+    from app.services.prometheus_service import _matriz
+
+    resultado = {
+        "data": {
+            "result": [
+                {
+                    "metric": {"wan": "CLARO"},
+                    "values": [[1, "30.5"], [2, "NaN"], [3, "+Inf"], [4, "31.5"]],
+                },
+                {"metric": {"wan": "TIM"}, "values": [[1, "NaN"]]},
+            ]
+        }
+    }
+
+    assert _matriz(resultado) == [
+        {"labels": {"wan": "CLARO"}, "valores": [[1.0, 30.5], [4.0, 31.5]]}
+    ]
