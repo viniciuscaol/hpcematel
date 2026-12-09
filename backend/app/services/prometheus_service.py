@@ -1,6 +1,7 @@
 """Consultas de leitura ao Prometheus para o resumo de rede/WAN."""
 import asyncio
 import math
+import time
 from typing import Any
 
 import httpx
@@ -52,3 +53,59 @@ async def obter_resumo_rede() -> dict[str, Any]:
         return {"online": True, **dados}
     except (httpx.HTTPError, RuntimeError, ValueError):
         return {"online": False, "erro": "Não foi possível consultar as métricas de rede"}
+
+
+_RANGE_QUERIES = {
+    "latencia": "avg by (wan) (cematel_icmp_rtt_ms)",
+    "trafego": 'sum by (wan, direction) (rate(cematel_host_bytes_total[5m])) * 8 / 1000000',
+}
+
+
+def _matriz(resultado: dict[str, Any]) -> list[dict[str, Any]]:
+    """Converte o resultado matrix do Prometheus, descartando valores não finitos."""
+    saida = []
+    for item in resultado.get("data", {}).get("result", []):
+        valores = []
+        for amostra in item.get("values", []):
+            try:
+                instante = float(amostra[0])
+                valor = float(amostra[1])
+                if math.isfinite(instante) and math.isfinite(valor):
+                    valores.append([instante, valor])
+            except (IndexError, TypeError, ValueError):
+                continue
+        if valores:
+            saida.append({"labels": item.get("metric", {}), "valores": valores})
+    return saida
+
+
+async def obter_historico_rede(minutos: int = 60) -> dict[str, Any]:
+    """Consulta até 3 horas de histórico de latência e tráfego, sem alterar a coleta."""
+    minutos = max(15, min(int(minutos), 180))
+    base_url = settings.prometheus_url.rstrip("/")
+    if not base_url:
+        return {"online": False, "erro": "Prometheus não configurado"}
+
+    fim = time.time()
+    inicio = fim - minutos * 60
+    parametros = {"start": inicio, "end": fim, "step": "60s"}
+
+    try:
+        async with httpx.AsyncClient(timeout=_TIMEOUT) as cliente:
+            respostas = await asyncio.gather(*[
+                cliente.get(
+                    f"{base_url}/api/v1/query_range",
+                    params={**parametros, "query": consulta},
+                )
+                for consulta in _RANGE_QUERIES.values()
+            ])
+        dados = {}
+        for nome, resposta in zip(_RANGE_QUERIES, respostas):
+            resposta.raise_for_status()
+            payload = resposta.json()
+            if payload.get("status") != "success":
+                raise RuntimeError("Resposta inválida do Prometheus")
+            dados[nome] = _matriz(payload)
+        return {"online": True, **dados, "minutos": minutos}
+    except (httpx.HTTPError, RuntimeError, ValueError):
+        return {"online": False, "erro": "Não foi possível consultar o histórico de rede"}
