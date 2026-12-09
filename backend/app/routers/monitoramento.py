@@ -1,5 +1,5 @@
 """Painel de monitoramento integrado ao login do Help Desk."""
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from urllib.parse import urlsplit
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,7 +9,7 @@ from app.database.helpdesk_db import get_helpdesk_db
 from app.models.monitoramento import MonitoramentoAcao
 from app.services.contato_service import PAPEL_ADMIN, PAPEL_TECNICO
 from app.services.monitoramento_service import obter_estado, obter_historico, coletar_e_salvar, executar_panico, panico_configurado
-from app.services.prometheus_service import obter_resumo_rede
+from app.services.prometheus_service import obter_historico_rede, obter_resumo_rede
 from app.templates_config import templates
 from app.routers.auth import limiter
 
@@ -25,6 +25,14 @@ async def pagina_monitoramento(request: Request, usuario: dict = Depends(ACESSO)
 @router.get("/api/monitoramento/rede")
 async def rede_monitoramento(usuario: dict = Depends(ACESSO)):
     return await obter_resumo_rede()
+
+
+@router.get("/api/monitoramento/rede/historico")
+async def historico_rede_monitoramento(
+    minutos: int = Query(default=60, ge=15, le=180),
+    usuario: dict = Depends(ACESSO),
+):
+    return await obter_historico_rede(minutos)
 
 
 @router.get("/api/monitoramento/status")
