@@ -152,7 +152,7 @@ async def notificar_cliente_chamado(
     cliente_nome: str, numero_chamado: str, categoria_nome: str, descricao: str | None,
 ) -> bool:
     """Notifica o contato do cliente somente quando o telefone está no padrão E.164 nacional definido."""
-    if not isinstance(telefone, str) or re.fullmatch(r"55\\d{2}9\\d{8}", telefone) is None:
+    if not isinstance(telefone, str) or re.fullmatch(r"55\d{2}9\d{8}", telefone) is None:
         return False
 
     categoria = categoria_nome.strip() if categoria_nome else ""
@@ -175,7 +175,7 @@ async def notificar_cliente_chamado(
     else:
         return False
 
-    mensagem = "Olá!\\n\\n" + titulo + "\\n\\n" + "\\n".join(linhas) + f"\\n\\n{encerramento}"
+    mensagem = "Olá!\n\n" + titulo + "\n\n" + "\n".join(linhas) + f"\n\n{encerramento}"
     return await _enviar(db, mensagem, chat_id=f"{telefone}@c.us")
 
 
