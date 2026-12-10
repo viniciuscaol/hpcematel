@@ -1,13 +1,13 @@
 """Persistir o estado das operadoras para alertas de queda e retorno.
 
 Revision ID: c1d2e3f4a5b6
-Revises: d4a8c1f6b209
+Revises: 6f2a9c4d1b80
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "c1d2e3f4a5b6"
-down_revision = "d4a8c1f6b209"
+down_revision = "6f2a9c4d1b80"
 branch_labels = None
 depends_on = None
 
