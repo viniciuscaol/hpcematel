@@ -145,6 +145,10 @@ async def test_contato_cliente_resolve_chat_id_no_waha_antes_de_enviar(db, waha)
     item = (await db.execute(select(NotificacaoPendente))).scalar_one()
     assert item.chat_id == "phone:5571992330850"
 
+    # O serviço usa AGORA simulado; tornar a linha elegível no mesmo relógio.
+    item.proxima_tentativa_em = AGORA - timedelta(minutes=1)
+    await db.commit()
+
     await fila.processar_fila_notificacoes(db)
 
     # A sessão usa expire_on_commit=False; validar a remoção consultando o banco,
