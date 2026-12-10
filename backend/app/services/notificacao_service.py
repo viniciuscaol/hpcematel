@@ -72,7 +72,8 @@ async def processar_fila_notificacoes(db: AsyncSession) -> None:
         return
     iniciou_no_horario_comercial = _dentro_do_horario()
 
-    url = f"{settings.waha_api_url}/api/sendText"
+    base_url = settings.waha_api_url.rstrip("/")
+    url = f"{base_url}/api/sendText"
     async with httpx.AsyncClient(timeout=10.0) as client:
         for _ in range(TAMANHO_LOTE):
             dentro_horario = _dentro_do_horario()
@@ -103,10 +104,28 @@ async def processar_fila_notificacoes(db: AsyncSession) -> None:
             pendente.tentativas += 1
             pendente.ultima_tentativa_em = datetime.now(timezone.utc)
             try:
+                chat_id = pendente.chat_id
+                if chat_id.startswith("phone:"):
+                    numero = chat_id.removeprefix("phone:")
+                    consulta = await client.get(
+                        f"{base_url}/api/contacts/check-exists",
+                        headers={"X-Api-Key": settings.waha_api_key},
+                        params={"phone": numero, "session": settings.waha_sessao},
+                    )
+                    consulta.raise_for_status()
+                    contato = consulta.json()
+                    chat_id_resolvido = contato.get("chatId")
+                    if contato.get("numberExists") is not True or not isinstance(chat_id_resolvido, str) or not chat_id_resolvido.strip():
+                        logger.warning("Contato WhatsApp não encontrado para notificação %s; item descartado.", pendente.id)
+                        await db.delete(pendente)
+                        await db.commit()
+                        continue
+                    chat_id = chat_id_resolvido
+
                 resposta = await client.post(
                     url,
                     headers={"X-Api-Key": settings.waha_api_key},
-                    json={"session": settings.waha_sessao, "chatId": pendente.chat_id, "text": pendente.mensagem},
+                    json={"session": settings.waha_sessao, "chatId": chat_id, "text": pendente.mensagem},
                 )
                 resposta.raise_for_status()
             except Exception as erro:
@@ -186,7 +205,8 @@ async def notificar_cliente_chamado(
     mensagem = "Olá!\n\n" + titulo + "\n\n" + "\n".join(linhas) + f"\n\n{encerramento}"
     resultados = []
     for numero in contatos_validos:
-        resultados.append(await _enviar(db, mensagem, chat_id=f"{numero}@c.us"))
+        # Resolve o JID no WAHA no momento do envio, sem presumir o sufixo.
+        resultados.append(await _enviar(db, mensagem, chat_id=f"phone:{numero}"))
     return any(resultados)
 
 
