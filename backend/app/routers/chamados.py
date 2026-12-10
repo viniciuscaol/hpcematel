@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.contato_service import PAPEL_ADMIN, PAPEL_TECNICO, buscar_numero_whatsapp
-from app.services.notificacao_service import notificar_atribuicao_individual, notificar_mudanca_status, notificar_novo_chamado, notificar_diretoria
+from app.services.notificacao_service import notificar_atribuicao_individual, notificar_mudanca_status, notificar_novo_chamado, notificar_diretoria, notificar_cliente_chamado
 from app.auth.dependencies import get_current_user
 from app.auth.authorization import exigir_papel, get_current_user_com_papel
 from app.database.helpdesk_db import get_helpdesk_db
@@ -254,6 +254,13 @@ async def processar_novo_chamado(
         responsavel_nome=chamado.responsavel_nome_snapshot,
     )
 
+    await notificar_cliente_chamado(
+        db, telefone=chamado.cliente_telefone_snapshot, evento="aberto",
+        chamado_id=chamado.id, cliente_nome=chamado.cliente_nome_snapshot,
+        numero_chamado=chamado.numero_chamado,
+        categoria_nome=", ".join(c.nome for c in chamado.categorias), descricao=chamado.descricao,
+    )
+
     await notificar_diretoria(
         db, cliente_nome=chamado.cliente_nome_snapshot, titulo=chamado.titulo, status_nome="Aberto",
     )
@@ -324,6 +331,13 @@ async def alterar_status(
         await notificar_mudanca_status(
             db, chamado_id=chamado.id, cliente_nome=chamado.cliente_nome_snapshot,
             titulo=chamado.titulo, numero_chamado=chamado.numero_chamado, status_nome=chamado.status.nome,
+        )
+        await notificar_cliente_chamado(
+            db, telefone=chamado.cliente_telefone_snapshot,
+            evento="resolvido" if status_id == STATUS_RESOLVIDO_ID else "cancelado",
+            chamado_id=chamado.id, cliente_nome=chamado.cliente_nome_snapshot,
+            numero_chamado=chamado.numero_chamado,
+            categoria_nome=", ".join(c.nome for c in chamado.categorias), descricao=chamado.descricao,
         )
         if status_id == STATUS_RESOLVIDO_ID:
             await notificar_diretoria(
