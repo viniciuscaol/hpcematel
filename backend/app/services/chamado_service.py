@@ -101,7 +101,7 @@ async def criar_chamado(
     chamado = Chamado(
         numero_chamado=numero_chamado,
         cliente_codigo=cliente["codigo"], cliente_nome_snapshot=cliente["nome"],
-        cliente_contato_snapshot=cliente.get("nome_contato"), cliente_telefone_snapshot=cliente.get("telefone_contato"),
+        cliente_contato_snapshot=cliente.get("nome_contato"), cliente_telefone_snapshot=cliente.get("nome_contato"),
         titulo=titulo, descricao=descricao or None,
         categorias=categorias, prioridade_id=prioridade_id, status_id=STATUS_INICIAL_ID,
         responsavel_codigo=responsavel_codigo, responsavel_nome_snapshot=responsavel_nome,

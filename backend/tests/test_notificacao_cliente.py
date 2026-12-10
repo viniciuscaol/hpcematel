@@ -42,7 +42,7 @@ async def test_notifica_cliente_com_telefone_valido_e_dados_do_chamado(monkeypat
     "557199999999",       # incompleto
     "55719999999999",     # longo
     "+5571999999999",     # prefixo extra
-    "55 71 99999-9999",   # formatado
+    "55 71 99999-9999",   # contém pontuação, não deve ser corrigido
     "5571888888888",      # não começa com 9
     "4471999999999",      # país diferente
 ])
@@ -105,6 +105,69 @@ async def test_omite_descricao_e_categoria_vazias(monkeypatch):
     mensagem = enviar.await_args.args[1]
     assert "Categoria:" not in mensagem
     assert "Descrição:" not in mensagem
+
+
+
+async def test_aceita_espacos_e_envia_para_dois_contatos_validos(monkeypatch):
+    enviar = AsyncMock(return_value=True)
+    monkeypatch.setattr(notificacoes, "_enviar", enviar)
+
+    resultado = await notificacoes.notificar_cliente_chamado(
+        None,
+        telefone=" 5571 99233 0850 , 55 71 98888 7777 ",
+        evento="aberto",
+        chamado_id=123,
+        cliente_nome="Clínica Exemplo",
+        numero_chamado="1012260001",
+        categoria_nome="Conectividade",
+        descricao=None,
+    )
+
+    assert resultado is True
+    assert [chamada.kwargs["chat_id"] for chamada in enviar.await_args_list] == [
+        "5571992330850@c.us",
+        "5571988887777@c.us",
+    ]
+    assert enviar.await_args_list[0].args[1] == enviar.await_args_list[1].args[1]
+
+
+async def test_envia_somente_para_contatos_validos(monkeypatch):
+    enviar = AsyncMock(return_value=True)
+    monkeypatch.setattr(notificacoes, "_enviar", enviar)
+
+    resultado = await notificacoes.notificar_cliente_chamado(
+        None,
+        telefone="5571992330850, 7133334444, 55 71 98888-7777",
+        evento="aberto",
+        chamado_id=123,
+        cliente_nome="Clínica Exemplo",
+        numero_chamado="1012260001",
+        categoria_nome="Conectividade",
+        descricao=None,
+    )
+
+    assert resultado is True
+    enviar.assert_awaited_once()
+    assert enviar.await_args.kwargs["chat_id"] == "5571992330850@c.us"
+
+
+async def test_nao_duplica_numero_repetido(monkeypatch):
+    enviar = AsyncMock(return_value=True)
+    monkeypatch.setattr(notificacoes, "_enviar", enviar)
+
+    resultado = await notificacoes.notificar_cliente_chamado(
+        None,
+        telefone="5571992330850, 5571 99233 0850",
+        evento="aberto",
+        chamado_id=123,
+        cliente_nome="Clínica Exemplo",
+        numero_chamado="1012260001",
+        categoria_nome="Conectividade",
+        descricao=None,
+    )
+
+    assert resultado is True
+    enviar.assert_awaited_once()
 
 
 async def test_evento_desconhecido_nao_enfileira(monkeypatch):
