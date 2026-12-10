@@ -16,7 +16,7 @@ def upgrade() -> None:
     op.create_table(
         "monitoramento_link_estado",
         sa.Column("id", sa.Integer(), primary_key=True),
-        sa.Column("wan", sa.String(40), nullable=False, unique=True),
+        sa.Column("wan", sa.String(40), nullable=False),
         sa.Column("estado", sa.String(10), nullable=False),
         sa.Column("estado_pendente", sa.String(10), nullable=True),
         sa.Column("amostras_pendentes", sa.Integer(), nullable=False, server_default="0"),
