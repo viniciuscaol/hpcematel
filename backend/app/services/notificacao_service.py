@@ -184,7 +184,10 @@ async def notificar_cliente_chamado(
         return False
 
     mensagem = "Olá!\n\n" + titulo + "\n\n" + "\n".join(linhas) + f"\n\n{encerramento}"
-    return await _enviar(db, mensagem, chat_id=f"{telefone}@c.us")
+    resultados = []
+    for numero in contatos_validos:
+        resultados.append(await _enviar(db, mensagem, chat_id=f"{numero}@c.us"))
+    return any(resultados)
 
 
 async def notificar_alerta_sla(
