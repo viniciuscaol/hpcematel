@@ -274,3 +274,41 @@ def test_historico_prometheus_descarta_amostras_nao_finitas():
     assert _matriz(resultado) == [
         {"labels": {"wan": "CLARO"}, "valores": [[1.0, 30.5], [4.0, 31.5]]}
     ]
+
+
+def test_model_estado_link_wan_registrado():
+    from app.models.monitoramento import MonitoramentoLinkEstado
+
+    assert MonitoramentoLinkEstado.__tablename__ == "monitoramento_link_estado"
+
+
+def test_alerta_wan_exige_duas_amostras_consecutivas():
+    from app.services.wan_alerta_service import avaliar_transicao
+
+    estado, pendente, contador, mudou = avaliar_transicao("online", None, 0, False)
+    assert (estado, pendente, contador, mudou) == ("online", "offline", 1, False)
+
+    estado, pendente, contador, mudou = avaliar_transicao(estado, pendente, contador, False)
+    assert (estado, pendente, contador, mudou) == ("offline", None, 0, True)
+
+    estado, pendente, contador, mudou = avaliar_transicao(estado, pendente, contador, False)
+    assert (estado, pendente, contador, mudou) == ("offline", None, 0, False)
+
+
+def test_alerta_wan_confirma_restabelecimento():
+    from app.services.wan_alerta_service import avaliar_transicao
+
+    estado, pendente, contador, mudou = avaliar_transicao("offline", None, 0, True)
+    assert (estado, pendente, contador, mudou) == ("offline", "online", 1, False)
+
+    estado, pendente, contador, mudou = avaliar_transicao(estado, pendente, contador, True)
+    assert (estado, pendente, contador, mudou) == ("online", None, 0, True)
+
+
+def test_alerta_wan_cancela_transicao_quando_estado_volta_ao_atual():
+    from app.services.wan_alerta_service import avaliar_transicao
+
+    estado, pendente, contador, mudou = avaliar_transicao("online", None, 0, False)
+    estado, pendente, contador, mudou = avaliar_transicao(estado, pendente, contador, True)
+
+    assert (estado, pendente, contador, mudou) == ("online", None, 0, False)
