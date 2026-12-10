@@ -28,7 +28,7 @@ Configure `WAHA_GRUPO_MONITORAMENTO_ID` no Secret `helpdesk-secrets` de produç�
 
 O serviço consulta a métrica existente `cematel_icmp_success` no Prometheus, agrupada por operadora. Uma WAN é considerada disponível quando ao menos um dos destinos monitorados responde; ausência de séries ou falha de comunicação com o Prometheus não é interpretada como queda.
 
-- A verificação roda a cada 15 segundos e exige duas leituras consecutivas para confirmar uma transição, evitando alertas por oscilações momentâneas.
+- A verificação roda a cada 15 segundos. Uma queda só é confirmada após 1 minuto completo sem resposta contínua; o alerta pode levar até cerca de 15 segundos adicionais para ser emitido por causa do intervalo de consulta. Se a conectividade voltar antes de completar 1 minuto, a oscilação é descartada e nenhuma mensagem é enviada. O retorno é notificado quando a resposta é restabelecida.
 - Na primeira leitura de cada operadora, o serviço apenas registra a linha de base, sem gerar uma notificação retroativa.
 - Na queda, envia 🚨 com a operadora e o horário.
 - No retorno, envia ✅ com a operadora, horário e duração aproximada da indisponibilidade.
