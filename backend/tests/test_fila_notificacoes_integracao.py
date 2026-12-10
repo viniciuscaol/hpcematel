@@ -147,7 +147,9 @@ async def test_contato_cliente_resolve_chat_id_no_waha_antes_de_enviar(db, waha)
 
     await fila.processar_fila_notificacoes(db)
 
-    assert await db.get(NotificacaoPendente, item.id) is None
+    # A sessão usa expire_on_commit=False; validar a remoção consultando o banco,
+    # sem reutilizar a instância que pode continuar no identity map.
+    assert await quantidade(db, NotificacaoPendente) == 0
     assert [request.method for request in waha.requests] == ["GET", "POST"]
     envio = waha.requests[-1]
     assert envio.url.path.endswith("/api/sendText")
