@@ -282,33 +282,56 @@ def test_model_estado_link_wan_registrado():
     assert MonitoramentoLinkEstado.__tablename__ == "monitoramento_link_estado"
 
 
-def test_alerta_wan_exige_duas_amostras_consecutivas():
+
+def test_alerta_wan_ignora_queda_inferior_a_um_minuto():
+    from datetime import datetime, timedelta, timezone
     from app.services.wan_alerta_service import avaliar_transicao
 
-    estado, pendente, contador, mudou = avaliar_transicao("online", None, 0, False)
-    assert (estado, pendente, contador, mudou) == ("online", "offline", 1, False)
+    inicio = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+    estado, pendente, desde, mudou = avaliar_transicao("online", None, None, False, inicio)
+    assert (estado, pendente, desde, mudou) == ("online", "offline", inicio, False)
 
-    estado, pendente, contador, mudou = avaliar_transicao(estado, pendente, contador, False)
-    assert (estado, pendente, contador, mudou) == ("offline", None, 0, True)
+    estado, pendente, desde, mudou = avaliar_transicao(
+        estado, pendente, desde, True, inicio + timedelta(seconds=45)
+    )
+    assert (estado, pendente, desde, mudou) == ("online", None, None, False)
 
-    estado, pendente, contador, mudou = avaliar_transicao(estado, pendente, contador, False)
-    assert (estado, pendente, contador, mudou) == ("offline", None, 0, False)
 
-
-def test_alerta_wan_confirma_restabelecimento():
+def test_alerta_wan_confirma_queda_apos_um_minuto_sem_resposta():
+    from datetime import datetime, timedelta, timezone
     from app.services.wan_alerta_service import avaliar_transicao
 
-    estado, pendente, contador, mudou = avaliar_transicao("offline", None, 0, True)
-    assert (estado, pendente, contador, mudou) == ("offline", "online", 1, False)
+    inicio = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+    estado, pendente, desde, mudou = avaliar_transicao("online", None, None, False, inicio)
+    estado, pendente, desde, mudou = avaliar_transicao(
+        estado, pendente, desde, False, inicio + timedelta(seconds=59)
+    )
+    assert (estado, pendente, desde, mudou) == ("online", "offline", inicio, False)
 
-    estado, pendente, contador, mudou = avaliar_transicao(estado, pendente, contador, True)
-    assert (estado, pendente, contador, mudou) == ("online", None, 0, True)
+    estado, pendente, desde, mudou = avaliar_transicao(
+        estado, pendente, desde, False, inicio + timedelta(minutes=1)
+    )
+    assert (estado, pendente, desde, mudou) == ("offline", None, None, True)
 
 
-def test_alerta_wan_cancela_transicao_quando_estado_volta_ao_atual():
+def test_alerta_wan_notifica_retorno_apos_queda_confirmada():
+    from datetime import datetime, timedelta, timezone
     from app.services.wan_alerta_service import avaliar_transicao
 
-    estado, pendente, contador, mudou = avaliar_transicao("online", None, 0, False)
-    estado, pendente, contador, mudou = avaliar_transicao(estado, pendente, contador, True)
+    agora = datetime(2026, 12, 10, 12, 2, tzinfo=timezone.utc)
+    estado, pendente, desde, mudou = avaliar_transicao(
+        "offline", None, None, True, agora
+    )
+    assert (estado, pendente, desde, mudou) == ("online", None, None, True)
 
-    assert (estado, pendente, contador, mudou) == ("online", None, 0, False)
+
+def test_alerta_wan_cancela_temporizador_se_link_voltar_antes_de_um_minuto():
+    from datetime import datetime, timedelta, timezone
+    from app.services.wan_alerta_service import avaliar_transicao
+
+    inicio = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+    estado, pendente, desde, mudou = avaliar_transicao("online", None, None, False, inicio)
+    estado, pendente, desde, mudou = avaliar_transicao(
+        estado, pendente, desde, True, inicio + timedelta(seconds=30)
+    )
+    assert (estado, pendente, desde, mudou) == ("online", None, None, False)
