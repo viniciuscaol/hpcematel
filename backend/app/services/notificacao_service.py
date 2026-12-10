@@ -6,6 +6,7 @@ processador da fila acessa o WAHA, entre 8h e 19h (horário de Bahia).
 Falhas permanecem no banco e são tentadas novamente com intervalo crescente.
 """
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -144,6 +145,38 @@ async def notificar_mudanca_status(
         f"{emoji} *{cliente_nome}*\n{titulo}\n\nNº: {numero_chamado}\nStatus: {status_nome}\n\n🔗 {_link(chamado_id)}"
     )
     await _enviar(db, mensagem)
+
+
+async def notificar_cliente_chamado(
+    db: AsyncSession, *, telefone: str | None, evento: str, chamado_id: int,
+    cliente_nome: str, numero_chamado: str, categoria_nome: str, descricao: str | None,
+) -> bool:
+    """Notifica o contato do cliente somente quando o telefone está no padrão E.164 nacional definido."""
+    if not isinstance(telefone, str) or re.fullmatch(r"55\\d{2}9\\d{8}", telefone) is None:
+        return False
+
+    categoria = categoria_nome.strip() if categoria_nome else ""
+    descricao = descricao.strip() if descricao else ""
+    linhas = [f"🏥 *Unidade:* {cliente_nome}", f"📋 *Chamado:* #{numero_chamado}"]
+    if categoria:
+        linhas.append(f"📂 *Categoria:* {categoria}")
+    if descricao:
+        linhas.append(f"📝 *Descrição:* {descricao}")
+
+    if evento == "aberto":
+        titulo = "📋 *NOVO CHAMADO ABERTO*"
+        encerramento = "Nossa equipe já foi notificada e dará andamento ao atendimento."
+    elif evento == "resolvido":
+        titulo = "✅ *CHAMADO RESOLVIDO*"
+        encerramento = "A solicitação foi concluída pela nossa equipe."
+    elif evento == "cancelado":
+        titulo = "🔒 *CHAMADO CANCELADO*"
+        encerramento = "Em caso de dúvidas, entre em contato com nossa equipe."
+    else:
+        return False
+
+    mensagem = "Olá!\\n\\n" + titulo + "\\n\\n" + "\\n".join(linhas) + f"\\n\\n{encerramento}"
+    return await _enviar(db, mensagem, chat_id=f"{telefone}@c.us")
 
 
 async def notificar_alerta_sla(
