@@ -41,6 +41,11 @@ def waha(monkeypatch):
 
     def handler(request):
         estado.requests.append(request)
+        if request.method == "GET" and request.url.path.endswith("/api/contacts/check-exists"):
+            return httpx.Response(200, json={
+                "numberExists": True,
+                "chatId": "557192330850@c.us",
+            })
         return httpx.Response(estado.status, json={"id": "aceite-simulado"})
 
     monkeypatch.setattr(fila.settings, "waha_api_key", "chave-de-teste")
@@ -122,6 +127,34 @@ async def test_default_da_migracao_aceita_insert_antigo(db):
     assert row.tentativas == 0
     assert row.proxima_tentativa_em is not None
     assert row.ultima_tentativa_em is None and row.ultimo_erro is None
+
+
+async def test_contato_cliente_resolve_chat_id_no_waha_antes_de_enviar(db, waha):
+    await fila.notificar_cliente_chamado(
+        db,
+        telefone="5571992330850",
+        evento="aberto",
+        chamado_id=123,
+        cliente_nome="Unidade de teste",
+        numero_chamado="1012260001",
+        categoria_nome="Suporte",
+        descricao=None,
+    )
+    await db.commit()
+
+    item = (await db.execute(select(NotificacaoPendente))).scalar_one()
+    assert item.chat_id == "phone:5571992330850"
+
+    await fila.processar_fila_notificacoes(db)
+
+    assert await db.get(NotificacaoPendente, item.id) is None
+    assert [request.method for request in waha.requests] == ["GET", "POST"]
+    envio = waha.requests[-1]
+    assert envio.url.path.endswith("/api/sendText")
+    assert envio.read()
+    import json
+    payload = json.loads(envio.content)
+    assert payload["chatId"] == "557192330850@c.us"
 
 
 @pytest.fixture
