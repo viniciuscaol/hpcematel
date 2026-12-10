@@ -111,10 +111,12 @@ async def verificar_links_e_notificar() -> None:
             if novo_estado == "offline":
                 registro.indisponivel_desde = agora
             else:
-                _enfileirar_alerta(
-                    db,
-                    _mensagem_transicao(wan, novo_estado, registro.indisponivel_desde),
-                )
+                # Só anuncia o retorno quando esta execução também registrou a queda.
+                if registro.indisponivel_desde is not None:
+                    _enfileirar_alerta(
+                        db,
+                        _mensagem_transicao(wan, novo_estado, registro.indisponivel_desde),
+                    )
                 registro.indisponivel_desde = None
             if estado_anterior == "online" and novo_estado == "offline":
                 _enfileirar_alerta(db, _mensagem_transicao(wan, novo_estado, None))
