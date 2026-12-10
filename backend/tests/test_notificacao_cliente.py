@@ -28,7 +28,7 @@ async def test_notifica_cliente_com_telefone_valido_e_dados_do_chamado(monkeypat
     assert resultado is True
     enviar.assert_awaited_once()
     mensagem = enviar.await_args.args[1]
-    assert enviar.await_args.kwargs["chat_id"] == "5571999999999@c.us"
+    assert enviar.await_args.kwargs["chat_id"] == "phone:5571999999999"
     assert titulo in mensagem
     assert "Clínica Exemplo" in mensagem
     assert "1012260001" in mensagem
@@ -125,8 +125,8 @@ async def test_aceita_espacos_e_envia_para_dois_contatos_validos(monkeypatch):
 
     assert resultado is True
     assert [chamada.kwargs["chat_id"] for chamada in enviar.await_args_list] == [
-        "5571992330850@c.us",
-        "5571988887777@c.us",
+        "phone:5571992330850",
+        "phone:5571988887777",
     ]
     assert enviar.await_args_list[0].args[1] == enviar.await_args_list[1].args[1]
 
@@ -148,7 +148,7 @@ async def test_envia_somente_para_contatos_validos(monkeypatch):
 
     assert resultado is True
     enviar.assert_awaited_once()
-    assert enviar.await_args.kwargs["chat_id"] == "5571992330850@c.us"
+    assert enviar.await_args.kwargs["chat_id"] == "phone:5571992330850"
 
 
 async def test_nao_duplica_numero_repetido(monkeypatch):
