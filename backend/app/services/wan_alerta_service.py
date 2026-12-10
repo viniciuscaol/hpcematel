@@ -102,8 +102,7 @@ async def verificar_links_e_notificar() -> None:
                 continue
 
             estado_anterior = registro.estado
-            pendente_anterior = registro.estado_pendente
-            desde_anterior = registro.indisponivel_desde
+            inicio_queda_pendente = registro.estado_pendente_desde
             novo_estado, pendente, pendente_desde, mudou = avaliar_transicao(
                 registro.estado,
                 registro.estado_pendente,
@@ -119,14 +118,7 @@ async def verificar_links_e_notificar() -> None:
                 registro.atualizado_em = agora
                 if novo_estado == "offline":
                     # A duração inclui o minuto de confirmação.
-                    registro.indisponivel_desde = (
-                        registro.estado_pendente_desde or agora
-                    )
-                    # O instante inicial fica preservado antes de limpar o pendente.
-                    if pendente_anterior == "offline" and registro.estado_pendente_desde:
-                        registro.indisponivel_desde = registro.estado_pendente_desde
-                    elif desde_anterior:
-                        registro.indisponivel_desde = desde_anterior
+                    registro.indisponivel_desde = inicio_queda_pendente or agora
                     _enfileirar_alerta(
                         db, _mensagem_transicao(wan, "offline", registro.indisponivel_desde)
                     )
