@@ -43,7 +43,7 @@ async def test_notifica_cliente_com_telefone_valido_e_dados_do_chamado(monkeypat
     "55719999999999",     # longo
     "+5571999999999",     # prefixo extra
     "55 71 99999-9999",   # formatado
-    "5571988888888",      # não começa com 9
+    "5571888888888",      # não começa com 9
     "4471999999999",      # país diferente
 ])
 async def test_ignora_telefone_fora_do_padrao_sem_tentar_corrigir(monkeypatch, telefone):
