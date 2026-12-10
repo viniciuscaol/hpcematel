@@ -1,13 +1,13 @@
 """Persistir o estado das operadoras para alertas de queda e retorno.
 
 Revision ID: c1d2e3f4a5b6
-Revises: a7c4e8f2190b
+Revises: e9f3c2a7b611
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "c1d2e3f4a5b6"
-down_revision = "a7c4e8f2190b"
+down_revision = "e9f3c2a7b611"
 branch_labels = None
 depends_on = None
 
@@ -19,7 +19,7 @@ def upgrade() -> None:
         sa.Column("wan", sa.String(40), nullable=False),
         sa.Column("estado", sa.String(10), nullable=False),
         sa.Column("estado_pendente", sa.String(10), nullable=True),
-        sa.Column("amostras_pendentes", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column("estado_pendente_desde", sa.DateTime(timezone=True), nullable=True),
         sa.Column("indisponivel_desde", sa.DateTime(timezone=True), nullable=True),
         sa.Column("atualizado_em", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
