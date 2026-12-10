@@ -1,5 +1,5 @@
-"""Detecção de transições de disponibilidade WAN e alertas via fila WAHA."""
-from datetime import datetime, timezone
+"""Detecção de transições WAN com janela anti-oscilação e alertas WAHA."""
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
@@ -11,24 +11,32 @@ from app.services.prometheus_service import obter_disponibilidade_wans
 from app.utils.datas import FUSO_BAHIA
 
 
-AMOSTRAS_PARA_TRANSICAO = 2
+TEMPO_MINIMO_QUEDA = timedelta(minutes=1)
 
 
 def avaliar_transicao(
-    estado: str, estado_pendente: str | None, amostras_pendentes: int, disponivel: bool
-) -> tuple[str, str | None, int, bool]:
-    """Exige duas leituras consecutivas antes de confirmar uma mudança."""
+    estado: str,
+    estado_pendente: str | None,
+    pendente_desde: datetime | None,
+    disponivel: bool,
+    agora: datetime,
+) -> tuple[str, str | None, datetime | None, bool]:
+    """Só confirma queda após 1 minuto contínuo sem resposta; retorno é imediato."""
     desejado = "online" if disponivel else "offline"
+
     if desejado == estado:
-        return estado, None, 0, False
-    if estado_pendente == desejado:
-        amostras_pendentes += 1
-    else:
-        estado_pendente = desejado
-        amostras_pendentes = 1
-    if amostras_pendentes >= AMOSTRAS_PARA_TRANSICAO:
-        return desejado, None, 0, True
-    return estado, estado_pendente, amostras_pendentes, False
+        return estado, None, None, False
+
+    if desejado == "online":
+        return "online", None, None, True
+
+    if estado_pendente != "offline" or pendente_desde is None:
+        return estado, "offline", agora, False
+
+    if agora - pendente_desde >= TEMPO_MINIMO_QUEDA:
+        return "offline", None, None, True
+
+    return estado, "offline", pendente_desde, False
 
 
 def _enfileirar_alerta(db, mensagem: str) -> None:
@@ -47,7 +55,8 @@ def _mensagem_transicao(wan: str, novo_estado: str, desde: datetime | None) -> s
             "🚨 *QUEDA DE LINK*\n"
             f"Operadora: *{wan}*\n"
             f"Status: *INDISPONÍVEL*\n"
-            f"Horário: {horario}"
+            f"Sem resposta desde: {desde.astimezone(FUSO_BAHIA).strftime('%d/%m/%Y %H:%M:%S') if desde else horario}\n"
+            f"Alerta confirmado: {horario}"
         )
     mensagem = (
         "✅ *LINK RESTABELECIDO*\n"
@@ -56,21 +65,17 @@ def _mensagem_transicao(wan: str, novo_estado: str, desde: datetime | None) -> s
         f"Horário: {horario}"
     )
     if desde:
-        duracao = max(0, int((datetime.now(timezone.utc) - desde).total_seconds()))
+        inicio = desde if desde.tzinfo else desde.replace(tzinfo=timezone.utc)
+        duracao = max(0, int((datetime.now(timezone.utc) - inicio).total_seconds()))
         minutos, segundos = divmod(duracao, 60)
         horas, minutos = divmod(minutos, 60)
-        if horas:
-            tempo = f"{horas}h {minutos}min"
-        elif minutos:
-            tempo = f"{minutos}min {segundos}s"
-        else:
-            tempo = f"{segundos}s"
+        tempo = f"{horas}h {minutos}min" if horas else (f"{minutos}min {segundos}s" if minutos else f"{segundos}s")
         mensagem += f"\nIndisponibilidade: {tempo}"
     return mensagem
 
 
 async def verificar_links_e_notificar() -> None:
-    """Consulta o Prometheus e enfileira somente transições confirmadas."""
+    """Consulta Prometheus e notifica apenas transições confirmadas."""
     if not settings.waha_grupo_monitoramento_id:
         return
     disponibilidade = await obter_disponibilidade_wans()
@@ -89,7 +94,7 @@ async def verificar_links_e_notificar() -> None:
             registro = resultado.scalar_one_or_none()
             desejado = "online" if disponivel else "offline"
 
-            # Primeira leitura estabelece uma linha de base sem gerar falso alerta.
+            # Primeira leitura estabelece linha de base sem alerta retroativo.
             if registro is None:
                 db.add(MonitoramentoLinkEstado(
                     wan=wan, estado=desejado, atualizado_em=agora
@@ -97,27 +102,42 @@ async def verificar_links_e_notificar() -> None:
                 continue
 
             estado_anterior = registro.estado
-            novo_estado, pendente, contador, mudou = avaliar_transicao(
-                registro.estado, registro.estado_pendente,
-                registro.amostras_pendentes, disponivel
+            pendente_anterior = registro.estado_pendente
+            desde_anterior = registro.indisponivel_desde
+            novo_estado, pendente, pendente_desde, mudou = avaliar_transicao(
+                registro.estado,
+                registro.estado_pendente,
+                registro.estado_pendente_desde,
+                disponivel,
+                agora,
             )
             registro.estado_pendente = pendente
-            registro.amostras_pendentes = contador
-            if not mudou:
-                continue
+            registro.estado_pendente_desde = pendente_desde
 
-            registro.estado = novo_estado
-            registro.atualizado_em = agora
-            if novo_estado == "offline":
-                registro.indisponivel_desde = agora
-            else:
-                # Só anuncia o retorno quando esta execução também registrou a queda.
-                if registro.indisponivel_desde is not None:
-                    _enfileirar_alerta(
-                        db,
-                        _mensagem_transicao(wan, novo_estado, registro.indisponivel_desde),
+            if mudou:
+                registro.estado = novo_estado
+                registro.atualizado_em = agora
+                if novo_estado == "offline":
+                    # A duração inclui o minuto de confirmação.
+                    registro.indisponivel_desde = (
+                        registro.estado_pendente_desde or agora
                     )
+                    # O instante inicial fica preservado antes de limpar o pendente.
+                    if pendente_anterior == "offline" and registro.estado_pendente_desde:
+                        registro.indisponivel_desde = registro.estado_pendente_desde
+                    elif desde_anterior:
+                        registro.indisponivel_desde = desde_anterior
+                    _enfileirar_alerta(
+                        db, _mensagem_transicao(wan, "offline", registro.indisponivel_desde)
+                    )
+                else:
+                    if registro.indisponivel_desde is not None:
+                        _enfileirar_alerta(
+                            db, _mensagem_transicao(wan, "online", registro.indisponivel_desde)
+                        )
+                    registro.indisponivel_desde = None
+            elif novo_estado == "online" and estado_anterior == "online":
+                # Queda inferior a 1 minuto foi cancelada: não notifica.
                 registro.indisponivel_desde = None
-            if estado_anterior == "online" and novo_estado == "offline":
-                _enfileirar_alerta(db, _mensagem_transicao(wan, novo_estado, None))
+
         await db.commit()
