@@ -44,21 +44,15 @@ def _mensagem_transicao(wan: str, novo_estado: str, desde: datetime | None) -> s
     horario = agora.strftime("%d/%m/%Y %H:%M:%S")
     if novo_estado == "offline":
         return (
-            "🚨 *QUEDA DE LINK*
-"
-            f"Operadora: *{wan}*
-"
-            f"Status: *INDISPONÍVEL*
-"
+            "🚨 *QUEDA DE LINK*\n"
+            f"Operadora: *{wan}*\n"
+            f"Status: *INDISPONÍVEL*\n"
             f"Horário: {horario}"
         )
     mensagem = (
-        "✅ *LINK RESTABELECIDO*
-"
-        f"Operadora: *{wan}*
-"
-        f"Status: *NORMALIZADO*
-"
+        "✅ *LINK RESTABELECIDO*\n"
+        f"Operadora: *{wan}*\n"
+        f"Status: *NORMALIZADO*\n"
         f"Horário: {horario}"
     )
     if desde:
@@ -71,8 +65,7 @@ def _mensagem_transicao(wan: str, novo_estado: str, desde: datetime | None) -> s
             tempo = f"{minutos}min {segundos}s"
         else:
             tempo = f"{segundos}s"
-        mensagem += f"
-Indisponibilidade: {tempo}"
+        mensagem += f"\nIndisponibilidade: {tempo}"
     return mensagem
 
 
