@@ -34,3 +34,17 @@ class MonitoramentoEstado(Base):
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class MonitoramentoLinkEstado(Base):
+    """Último estado confirmado de cada WAN, persistido entre reinicializações."""
+    __tablename__ = "monitoramento_link_estado"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    wan: Mapped[str] = mapped_column(String(40), nullable=False, unique=True, index=True)
+    estado: Mapped[str] = mapped_column(String(10), nullable=False)
+    estado_pendente: Mapped[str | None] = mapped_column(String(10))
+    estado_pendente_desde: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    indisponivel_desde: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

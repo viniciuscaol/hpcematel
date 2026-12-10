@@ -109,3 +109,33 @@ async def obter_historico_rede(minutos: int = 60) -> dict[str, Any]:
         return {"online": True, **dados, "minutos": minutos}
     except (httpx.HTTPError, RuntimeError, ValueError):
         return {"online": False, "erro": "Não foi possível consultar o histórico de rede"}
+
+
+async def obter_disponibilidade_wans() -> dict[str, bool] | None:
+    """Retorna o estado agregado por operadora; None indica falha na consulta."""
+    base_url = settings.prometheus_url.rstrip("/")
+    if not base_url:
+        return None
+    consulta = "max by (wan) (cematel_icmp_success)"
+    try:
+        async with httpx.AsyncClient(timeout=_TIMEOUT) as cliente:
+            resposta = await cliente.get(
+                f"{base_url}/api/v1/query", params={"query": consulta}
+            )
+        resposta.raise_for_status()
+        payload = resposta.json()
+        if payload.get("status") != "success":
+            return None
+        estados: dict[str, bool] = {}
+        for item in payload.get("data", {}).get("result", []):
+            wan = item.get("metric", {}).get("wan")
+            try:
+                valor = float(item["value"][1])
+            except (KeyError, IndexError, TypeError, ValueError):
+                continue
+            if wan and math.isfinite(valor):
+                # Uma WAN é considerada disponível se ao menos um destino responder.
+                estados[wan] = valor > 0
+        return estados
+    except (httpx.HTTPError, RuntimeError, ValueError):
+        return None

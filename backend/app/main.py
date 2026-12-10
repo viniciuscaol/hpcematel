@@ -26,6 +26,7 @@ from app.services.notificacao_service import processar_fila_notificacoes
 from app.templates_config import templates
 from app.services.rastreio_monitor_service import verificar_rastreios_e_notificar
 from app.services.monitoramento_service import coletar_e_salvar
+from app.services.wan_alerta_service import verificar_links_e_notificar
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler()
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI):
     await init_legacy_pool()
     scheduler.add_job(verificar_rastreios_e_notificar, "interval", minutes=90, id="verificar_rastreios")
     scheduler.add_job(coletar_e_salvar, "interval", seconds=settings.monitor_poll_interval, id="monitoramento_coleta", max_instances=1, coalesce=True)
+    scheduler.add_job(verificar_links_e_notificar, "interval", seconds=15, id="monitoramento_alertas_wan", max_instances=1, coalesce=True)
     scheduler.add_job(verificar_sla_e_notificar, "interval", minutes=15, id="verificar_sla")
     scheduler.add_job(_verificar_fila_notificacoes, "interval", minutes=1, id="fila_notificacoes", max_instances=1, coalesce=True)
     scheduler.start()

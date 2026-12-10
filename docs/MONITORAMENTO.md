@@ -24,6 +24,18 @@ Configure `WAHA_GRUPO_MONITORAMENTO_ID` no Secret `helpdesk-secrets` de produç�
 - Toda mensagem de alerta contém a senha vigente do botão de emergência.
 - Alertas de monitoramento podem ser entregues 24 horas; notificações normais de chamados continuam respeitando a janela comercial existente.
 
+## Alertas de queda e restabelecimento das WANs
+
+O serviço consulta a métrica existente `cematel_icmp_success` no Prometheus, agrupada por operadora. Uma WAN é considerada disponível quando ao menos um dos destinos monitorados responde; ausência de séries ou falha de comunicação com o Prometheus não é interpretada como queda.
+
+- A verificação roda a cada 15 segundos. Uma queda só é confirmada após 1 minuto completo sem resposta contínua; o alerta pode levar até cerca de 15 segundos adicionais para ser emitido por causa do intervalo de consulta. Se a conectividade voltar antes de completar 1 minuto, a oscilação é descartada e nenhuma mensagem é enviada. O retorno é notificado quando a resposta é restabelecida.
+- Na primeira leitura de cada operadora, o serviço apenas registra a linha de base, sem gerar uma notificação retroativa.
+- Na queda, envia 🚨 com a operadora e o horário.
+- No retorno, envia ✅ com a operadora, horário e duração aproximada da indisponibilidade.
+- O último estado fica persistido no banco, evitando duplicações após reinicializações.
+- As mensagens usam `WAHA_GRUPO_MONITORAMENTO_ID` e a fila existente, com envio permitido 24 horas. Não incluem a senha do botão de pânico.
+- Não cria coletores, probes, rotas ou alterações no MikroTik; utiliza somente a métrica já coletada.
+
 ## Botão de pânico e senha rotativa
 
 O botão exige a frase exata `REINICIAR`, uma sessão autenticada de ADMIN/TECNICO e a senha dinâmica. O backend executa exclusivamente o caminho absoluto definido em `MONITOR_PANIC_SCRIPT`; não há entrada para comandos livres.
@@ -58,7 +70,6 @@ Alertas críticos são gravados na mesma fila persistente de mensagens do Help D
 5. Conferir que a senha antiga deixa de funcionar e que a nova aparece no grupo.
 6. Revisar sudo e o procedimento de retorno.
 7. Só então configurar o script real e aprovar a implantação em produção.
-
 
 ## Resumo de rede e WAN
 
