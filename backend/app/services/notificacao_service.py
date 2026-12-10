@@ -151,8 +151,16 @@ async def notificar_cliente_chamado(
     db: AsyncSession, *, telefone: str | None, evento: str, chamado_id: int,
     cliente_nome: str, numero_chamado: str, categoria_nome: str, descricao: str | None,
 ) -> bool:
-    """Notifica o contato do cliente somente quando o telefone está no padrão E.164 nacional definido."""
-    if not isinstance(telefone, str) or re.fullmatch(r"55\d{2}9\d{8}", telefone) is None:
+    """Enfileira a mesma mensagem para cada contato válido informado em nome_contato."""
+    if not isinstance(telefone, str) or not telefone.strip():
+        return False
+
+    contatos_validos = []
+    for contato in telefone.split(","):
+        numero = re.sub(r"\s+", "", contato)
+        if re.fullmatch(r"55\d{2}9\d{8}", numero) and numero not in contatos_validos:
+            contatos_validos.append(numero)
+    if not contatos_validos:
         return False
 
     categoria = categoria_nome.strip() if categoria_nome else ""
