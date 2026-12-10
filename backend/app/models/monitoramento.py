@@ -43,7 +43,7 @@ class MonitoramentoLinkEstado(Base):
     wan: Mapped[str] = mapped_column(String(40), nullable=False, unique=True, index=True)
     estado: Mapped[str] = mapped_column(String(10), nullable=False)
     estado_pendente: Mapped[str | None] = mapped_column(String(10))
-    amostras_pendentes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    estado_pendente_desde: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     indisponivel_desde: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
