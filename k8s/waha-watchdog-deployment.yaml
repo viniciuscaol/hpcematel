@@ -36,6 +36,12 @@ spec:
                 secretKeyRef:
                   name: helpdesk-secrets
                   key: WAHA_API_KEY
+            - name: WAHA_WATCHDOG_ALERT_CHAT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: helpdesk-secrets
+                  key: WAHA_GRUPO_MONITORAMENTO_ID
+                  optional: true
             - name: WAHA_WATCHDOG_INTERVAL_SECONDS
               value: "30"
             - name: WAHA_WATCHDOG_FAILURES_REQUIRED

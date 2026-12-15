@@ -2,6 +2,8 @@
 
 O processo é independente da API do Help Desk e não acessa o banco de dados.
 Falhas de comunicação com a API não são interpretadas como falha da sessão.
+Alertas são enviados ao grupo operacional somente quando o WAHA aceita envios;
+eventos detectados durante a indisponibilidade ficam pendentes em memória.
 """
 from __future__ import annotations
 
@@ -61,6 +63,13 @@ class WahaClient:
     def restart(self) -> None:
         self._request("POST", f"/api/sessions/{self.session}/restart", {})
 
+    def send_text(self, chat_id: str, message: str) -> None:
+        self._request(
+            "POST",
+            "/api/sendText",
+            {"session": self.session, "chatId": chat_id, "text": message},
+        )
+
 
 @dataclass(frozen=True)
 class WatchdogConfig:
@@ -77,15 +86,42 @@ class WahaWatchdog:
         client: WahaClient,
         config: WatchdogConfig | None = None,
         *,
+        notification_chat_id: str = "",
         monotonic=time.monotonic,
         sleep=time.sleep,
     ):
         self.client = client
         self.config = config or WatchdogConfig()
+        self.notification_chat_id = notification_chat_id.strip()
         self.monotonic = monotonic
         self.sleep = sleep
         self.consecutive_failed = 0
         self.last_restart_at: float | None = None
+        self.pending_notifications: list[str] = []
+        self.recovery_pending = False
+
+    @staticmethod
+    def _timestamp() -> str:
+        return time.strftime("%d/%m/%Y %H:%M:%S UTC", time.gmtime())
+
+    def _queue_notification(self, title: str, detail: str) -> None:
+        self.pending_notifications.append(
+            f"{title}\n{detail}\nHorário: {self._timestamp()}"
+        )
+
+    def _flush_notifications(self) -> None:
+        if not self.notification_chat_id:
+            return
+        while self.pending_notifications:
+            message = self.pending_notifications[0]
+            try:
+                self.client.send_text(self.notification_chat_id, message)
+            except Exception:
+                # Mantém o evento para tentar novamente quando o WAHA estiver WORKING.
+                logger.exception("Não foi possível enviar alerta do watchdog ao grupo operacional.")
+                return
+            self.pending_notifications.pop(0)
+            logger.info("Alerta do watchdog enviado ao grupo operacional.")
 
     def check_once(self) -> None:
         try:
@@ -100,6 +136,13 @@ class WahaWatchdog:
             if self.consecutive_failed:
                 logger.info("Sessão WAHA voltou a WORKING sem intervenção.")
             self.consecutive_failed = 0
+            if self.recovery_pending:
+                self._queue_notification(
+                    "✅ *WAHA RESTABELECIDO*",
+                    "A sessão voltou a WORKING após uma tentativa de recuperação.",
+                )
+                self.recovery_pending = False
+            self._flush_notifications()
             logger.debug("Sessão WAHA saudável: WORKING")
             return
 
@@ -134,11 +177,24 @@ class WahaWatchdog:
         # Registrar antes da chamada para evitar repetição caso a resposta se perca.
         self.last_restart_at = now
         self.consecutive_failed = 0
+        self.recovery_pending = True
+        self._queue_notification(
+            "🚨 *WAHA OFFLINE*",
+            "A sessão default permaneceu em FAILED por três verificações consecutivas.",
+        )
+        self._queue_notification(
+            "🔄 *RECUPERAÇÃO INICIADA*",
+            "O watchdog solicitou o restart controlado da sessão default.",
+        )
         logger.error("FAILED confirmado. Solicitando restart controlado da sessão WAHA.")
         try:
             self.client.restart()
-        except Exception as exc:
-            logger.exception("Não foi possível solicitar restart da sessão WAHA: %s", exc)
+        except Exception:
+            self._queue_notification(
+                "❌ *FALHA NA RECUPERAÇÃO*",
+                "A API não confirmou a solicitação de restart da sessão WAHA.",
+            )
+            logger.exception("Não foi possível solicitar restart da sessão WAHA.")
             return
 
         self._confirm_recovery()
@@ -155,11 +211,22 @@ class WahaWatchdog:
 
             if status == "WORKING":
                 logger.info("Recuperação automática concluída: sessão WAHA em WORKING.")
+                self._queue_notification(
+                    "✅ *WAHA RESTABELECIDO*",
+                    "A sessão default voltou a WORKING após a recuperação automática.",
+                )
+                self.recovery_pending = False
                 self.consecutive_failed = 0
+                self._flush_notifications()
                 return
 
             logger.info("Aguardando WAHA voltar a WORKING; estado atual: %s", status)
 
+        self._queue_notification(
+            "❌ *FALHA NA RECUPERAÇÃO*",
+            f"A sessão não voltou a WORKING em {self.config.recovery_timeout:.0f} segundos. "
+            "O watchdog respeitará o cooldown antes de outra tentativa.",
+        )
         logger.error(
             "WAHA não voltou a WORKING em %.0f segundos. "
             "Nenhum novo restart será solicitado antes do cooldown.",
@@ -169,10 +236,11 @@ class WahaWatchdog:
     def run_forever(self) -> None:
         logger.info(
             "WAHA Watchdog iniciado: sessão monitorada a cada %.0fs; "
-            "%s falhas para recuperação; cooldown de %.0fs.",
+            "%s falhas para recuperação; cooldown de %.0fs; alertas %s.",
             self.config.check_interval,
             self.config.failures_required,
             self.config.restart_cooldown,
+            "habilitados" if self.notification_chat_id else "desabilitados (grupo não configurado)",
         )
         while True:
             self.check_once()
@@ -215,7 +283,11 @@ def main() -> None:
         recovery_timeout=_positive_float("WAHA_WATCHDOG_RECOVERY_TIMEOUT_SECONDS", 120.0),
         recovery_poll_interval=_positive_float("WAHA_WATCHDOG_RECOVERY_POLL_SECONDS", 5.0),
     )
-    WahaWatchdog(client, config).run_forever()
+    WahaWatchdog(
+        client,
+        config,
+        notification_chat_id=os.getenv("WAHA_WATCHDOG_ALERT_CHAT_ID", ""),
+    ).run_forever()
 
 
 if __name__ == "__main__":
