@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: waha-watchdog
+  namespace: chamados-cematel
+  labels:
+    app: waha-watchdog
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: waha-watchdog
+  template:
+    metadata:
+      labels:
+        app: waha-watchdog
+    spec:
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: watchdog
+          image: ghcr.io/viniciuscaol/hpcematel:bootstrap
+          imagePullPolicy: Always
+          command:
+            - python
+            - -m
+            - app.services.waha_watchdog
+          env:
+            - name: WAHA_API_URL
+              value: http://waha:3000
+            - name: WAHA_SESSION
+              value: default
+            - name: WAHA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: helpdesk-secrets
+                  key: WAHA_API_KEY
+            - name: WAHA_WATCHDOG_INTERVAL_SECONDS
+              value: "30"
+            - name: WAHA_WATCHDOG_FAILURES_REQUIRED
+              value: "3"
+            - name: WAHA_WATCHDOG_RESTART_COOLDOWN_SECONDS
+              value: "900"
+            - name: WAHA_WATCHDOG_RECOVERY_TIMEOUT_SECONDS
+              value: "120"
+            - name: WAHA_WATCHDOG_RECOVERY_POLL_SECONDS
+              value: "5"
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL

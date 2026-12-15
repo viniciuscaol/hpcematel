@@ -103,3 +103,7 @@ jobs:
         run: |
           sed "s|image: ghcr.io/viniciuscaol/hpcematel:bootstrap|image: ${{ env.IMAGE }}:${{ needs.build.outputs.tag }}|" k8s/deployment.yaml | kubectl apply -f -
           kubectl rollout status deployment/helpdesk-backend -n chamados-cematel --timeout=120s
+      - name: Aplicar watchdog da sessão WAHA
+        run: |
+          sed "s|image: ghcr.io/viniciuscaol/hpcematel:bootstrap|image: ${{ env.IMAGE }}:${{ needs.build.outputs.tag }}|" k8s/waha-watchdog-deployment.yaml | kubectl apply -f -
+          kubectl rollout status deployment/waha-watchdog -n chamados-cematel --timeout=120s
