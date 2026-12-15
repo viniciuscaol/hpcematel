@@ -13,6 +13,39 @@ Variáveis:
 
 No Kubernetes, crie um Secret chamado `monitoramento-ssh` em cada namespace, contendo `id_rsa` e `known_hosts`. O Deployment monta os arquivos em `/run/monitoramento-ssh`. O Secret `monitoramento-secrets` recebe as configurações sensíveis; `helpdesk-secrets` continua fornecendo a chave de API do WAHA.
 
+## Watchdog da sessão WAHA
+
+O Deployment independente `waha-watchdog` monitora a sessão `default` pela
+API interna do Service `waha`. Ele usa somente a chave `WAHA_API_KEY` do
+Secret `helpdesk-secrets`; não acessa o banco de dados nem expõe a API WAHA.
+
+- Consulta o estado a cada 30 segundos.
+- Só considera recuperação quando recebe `FAILED` em três consultas
+  consecutivas. Estados como `STARTING`, `STOPPED`, `SCAN_QR` ou estados
+  desconhecidos não provocam restart automático.
+- Uma falha de rede, timeout ou erro HTTP ao consultar a API é tratada como
+  estado desconhecido: zera a sequência e nunca provoca restart.
+- Ao confirmar `FAILED`, chama uma vez
+  `POST /api/sessions/default/restart` e consulta a sessão a cada 5 segundos,
+  por até 120 segundos, aguardando `WORKING`.
+- Depois de solicitar um restart, aplica cooldown de 15 minutos para evitar
+  tentativas repetidas. O cooldown fica em memória do processo; uma recriação
+  do pod reinicia esse contador.
+- O resultado e as falhas ficam nos logs do pod. O watchdog não considera
+  `WORKING` uma prova de entrega de mensagens: monitoramento de ACK/entrega
+  é uma etapa separada.
+
+Consulta operacional:
+```sh
+kubectl -n chamados-cematel logs deployment/waha-watchdog --since=1h
+kubectl -n chamados-cematel get deployment waha-watchdog
+```
+
+O watchdog é aplicado somente em produção pelo workflow `Build e Deploy`,
+após a atualização do backend e aprovação do environment `producao`.
+A imagem é a mesma imagem versionada do Help Desk, com o comando do container
+sobrescrito para executar somente o processo de monitoramento.
+
 ## Alertas de CPU pelo WAHA
 
 Configure `WAHA_GRUPO_MONITORAMENTO_ID` no Secret `helpdesk-secrets` de produção com o mesmo valor de `WAHA_GRUPO_ID` (grupo operacional de chamados). Não use `WAHA_GRUPO_DIRETORIA_ID`. O envio usa a URL e a sessão WAHA já definidas no ConfigMap `helpdesk-config`. A aplicação reutiliza a sessão WAHA existente.
