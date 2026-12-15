@@ -34,6 +34,21 @@ Secret `helpdesk-secrets`; não acessa o banco de dados nem expõe a API WAHA.
 - O resultado e as falhas ficam nos logs do pod. O watchdog não considera
   `WORKING` uma prova de entrega de mensagens: monitoramento de ACK/entrega
   é uma etapa separada.
+- Os alertas usam `WAHA_GRUPO_MONITORAMENTO_ID`, lido opcionalmente do Secret
+  `helpdesk-secrets`; não usam o grupo da Diretoria.
+- Quando confirma `FAILED`, o watchdog registra os eventos `WAHA OFFLINE`
+  e `RECUPERAÇÃO INICIADA`. Ao confirmar o retorno, envia também
+  `WAHA RESTABELECIDO`; se não recuperar no prazo, registra
+  `FALHA NA RECUPERAÇÃO`.
+- Como o próprio WAHA pode estar indisponível para envio durante a falha, os
+  alertas ficam pendentes em memória e são enviados quando a sessão voltar a
+  `WORKING`. Se o pod do watchdog for recriado antes disso, esses alertas
+  pendentes em memória são perdidos. Se a sessão nunca voltar, o próprio
+  WhatsApp não poderá transportar o alerta de indisponibilidade; seria
+  necessário um canal externo independente para isso.
+- Se `WAHA_GRUPO_MONITORAMENTO_ID` não estiver configurado no Secret, o
+  monitoramento e a recuperação continuam funcionando, mas os alertas ficam
+  desabilitados.
 
 Consulta operacional:
 ```sh
