@@ -112,7 +112,7 @@ def test_cooldown_impede_restarts_repetidos():
 
 def test_restart_sem_confirmacao_nao_repete_antes_do_cooldown():
     clock = FakeClock()
-    client = FakeWaha(["FAILED", "FAILED", "FAILED", "STARTING", "STARTING"])
+    client = FakeWaha(["FAILED", "FAILED", "FAILED", "STARTING", "STARTING", "FAILED", "FAILED", "FAILED"])
     monitor = watchdog(client, clock, recovery_timeout=10)
 
     for _ in range(3):
